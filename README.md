@@ -1,4 +1,4 @@
-# S.I.G.T.E
+# S.I.G.T.E.
 
 Sistema Inteligente de Gestión de Tránsito y Estacionamiento. Es una plataforma web de VanillaSoft para que cada organización controle el acceso de vehículos, los cupos de sus estacionamientos y las infracciones.
 
@@ -31,9 +31,9 @@ Cada persona tiene una sola cuenta, identificada por su correo. Esa cuenta puede
 | Rol | Qué hace | Panel |
 |-----|----------|-------|
 | VanillaSoft (`SUPER_ADMIN`) | Crea, edita y suspende organizaciones. Asigna planes. Ve la auditoría de todas. | `/platform` |
-| Administración (`ADMIN`) | Administra su organización: usuarios, guardias, bloques, vehículos, infracciones y configuración. | `/admin` |
-| Guardia (`GUARD`) | Registra entradas y salidas, y ve la ocupación en vivo. | `/guard` |
-| Conductor (`USER`) | Registra sus vehículos, genera su QR y ve sus accesos. | `/user` |
+| Administración (`ADMIN`) | Administra su organización: usuarios, guardias, bloques, eventos y avisos, vehículos, infracciones y configuración. | `/admin` |
+| Guardia (`GUARD`) | Registra entradas y salidas, ve la ocupación en vivo y recibe avisos operativos. | `/guard` |
+| Conductor (`USER`) | Registra sus vehículos, genera su QR, ve sus accesos y recibe notificaciones y avisos. | `/user` |
 
 ### Planes
 
@@ -115,8 +115,8 @@ Las dos sedes USM solo aceptan registros con correo `usm.cl` (incluye subdominio
 
 ## Próximas ideas
 
-- **Registro común:** crear una cuenta de S.I.G.T.E sin organización y unirse a organizaciones después.
-- **Vehículos de la persona:** la persona registra sus vehículos una vez y autoriza a cada organización a verlos. Cada organización decide qué vehículos tienen permiso de ingreso. La base de producción ya tiene las columnas de "permiso" que trajo la PR #5 de S.I.G.T.E-WEB.
+- **Registro común:** crear una cuenta de S.I.G.T.E. sin organización y unirse a organizaciones después.
+- **Vehículos de la persona:** la persona registra sus vehículos una vez y autoriza a cada organización a verlos. Cada organización decide qué vehículos tienen permiso de ingreso. La base de producción ya tiene las columnas de "permiso" que trajo la PR #5 de S.I.G.T.E.-WEB.
 - **Versiones /v1, /v2 y /v3:** mostrar la evolución del sistema con planes ocultos y organizaciones de ejemplo.
 - **Correos de recuperación:** configurar `RESEND_FROM_EMAIL` con un dominio verificado en Resend.
 
