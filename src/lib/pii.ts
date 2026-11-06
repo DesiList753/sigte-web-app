@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { blindIndex, decryptField, encryptField } from "./crypto";
-import { maskPlate, normalizePlate } from "./masking";
+import { maskName, maskPlate, normalizePlate } from "./masking";
+import { evaluateVehicleAccess, GUARD_REASON } from "./access-verdict";
 import { cleanRut, formatRut } from "./rut";
 
 /**
@@ -75,4 +76,65 @@ export function rutData(userId: string, rut: string) {
 
 export function readRut(u: { id: string; rutCipher: string | null }): string | null {
   return u.rutCipher ? decryptField(u.rutCipher, rutAad(u.id)) : null;
+}
+
+// ─── Vista de caseta (Fase 7, RT-03 / RQ-03 / D7) ───────────────────────
+
+export type GuardVerdict = {
+  veredicto: "ALLOW" | "DENY";
+  autorizado: boolean;
+  motivo?: (typeof GUARD_REASON)[keyof typeof GUARD_REASON];
+  /** true si el ingreso se puede forzar con MANUAL + nota (C4); nunca ante un robo. */
+  forzable?: boolean;
+  nombreApellido: string;
+  patenteEnmascarada: string;
+  /** Marca, modelo y color: no identifican a la persona y ayudan a cotejar el vehículo físico. */
+  vehiculo: string;
+  /** UUID opaco: necesario para MANUAL, salidas y reubicaciones. */
+  vehicleRef: string;
+  bloque: { id: string; name: string } | null;
+};
+
+/** Claves que puede ver el guardia. La prueba de allowlist (RQ-03) falla ante cualquier otra. */
+export const GUARD_VERDICT_KEYS: readonly (keyof GuardVerdict)[] = [
+  "veredicto",
+  "autorizado",
+  "motivo",
+  "forzable",
+  "nombreApellido",
+  "patenteEnmascarada",
+  "vehiculo",
+  "vehicleRef",
+  "bloque",
+];
+
+type VerdictInput = {
+  id: string;
+  plateCipher: string;
+  authorized: boolean;
+  stolen?: boolean;
+  make: string | null;
+  model: string | null;
+  color: string | null;
+  currentBlock?: { id: string; name: string } | null;
+  owner: { name: string; memberships?: { active?: boolean }[] };
+};
+
+export function toGuardVerdict(v: VerdictInput): GuardVerdict {
+  const ownerActive = v.owner.memberships?.[0]?.active ?? true;
+  const result = evaluateVehicleAccess({ stolen: !!v.stolen, authorized: v.authorized, ownerActive });
+  const verdict: GuardVerdict = {
+    veredicto: result.verdict,
+    autorizado: result.verdict === "ALLOW",
+    nombreApellido: maskName(v.owner.name),
+    patenteEnmascarada: maskedPlateOf(v),
+    vehiculo: [[v.make, v.model].filter(Boolean).join(" "), v.color].filter(Boolean).join(" · "),
+    vehicleRef: v.id,
+    bloque: v.currentBlock ? { id: v.currentBlock.id, name: v.currentBlock.name } : null,
+  };
+  if (result.verdict === "DENY") {
+    verdict.motivo = GUARD_REASON[result.reason];
+    verdict.forzable = result.overridable;
+  }
+  return verdict;
 }

@@ -26,21 +26,15 @@ type Totals = {
   defaultBlockId: string | null;
 };
 
+/** Veredicto minimizado de caseta (Fase 7, D8): patente enmascarada y "Nombre I.". */
 type Vehicle = {
-  id: string;
-  plate: string;
-  make: string | null;
-  model: string | null;
-  color: string | null;
-  authorized: boolean;
-  owner: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    credentialId: string | null;
-  };
-  currentBlock: { id: string; name: string } | null;
+  veredicto: "ALLOW" | "DENY";
+  motivo?: string;
+  nombreApellido: string;
+  patenteEnmascarada: string;
+  vehiculo: string;
+  vehicleRef: string;
+  bloque: { id: string; name: string } | null;
 };
 
 export default function GuardLive() {
@@ -52,10 +46,14 @@ export default function GuardLive() {
   const [ts, setTs] = useState(Date.now());
   const [selected, setSelected] = useState<Vehicle | null>(null);
 
+  // La búsqueda es exacta y en el servidor (patente o credencial); nunca por nombre ni correo.
+  const query = search.trim();
   async function loadAll() {
+    const params = new URLSearchParams({ inside: "true", view: "guard" });
+    if (query) params.set("q", query);
     const [p, v] = await Promise.all([
       fetchWithSession<{ blocks?: Block[]; totals?: Totals }>("/api/parking"),
-      fetchWithSession<{ vehicles?: Vehicle[] }>("/api/vehicles?inside=true"),
+      fetchWithSession<{ vehicles?: Vehicle[] }>(`/api/vehicles?${params}`),
     ]);
     if (!p || !v) return;
     setBlocks(p.blocks ?? []);
@@ -65,56 +63,47 @@ export default function GuardLive() {
   }
 
   useEffect(() => {
-    loadAll();
+    const t = setTimeout(loadAll, query ? 300 : 0);
     const i = setInterval(loadAll, 5000);
-    return () => clearInterval(i);
-  }, []);
+    return () => {
+      clearTimeout(t);
+      clearInterval(i);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const filtered = useMemo(() => {
-    let list = vehicles;
-    if (activeBlockId !== "ALL") {
-      list = list.filter((v) => v.currentBlock?.id === activeBlockId);
-    }
-    if (search.trim()) {
-      const q = search.toUpperCase();
-      list = list.filter(
-        (v) =>
-          v.plate.includes(q) ||
-          v.owner.name.toUpperCase().includes(q) ||
-          (v.owner.credentialId ?? "").toUpperCase().includes(q) ||
-          v.owner.email.toUpperCase().includes(q)
-      );
-    }
-    return list;
-  }, [vehicles, activeBlockId, search]);
+    if (activeBlockId === "ALL") return vehicles;
+    return vehicles.filter((v) => v.bloque?.id === activeBlockId);
+  }, [vehicles, activeBlockId]);
 
   async function moveVehicle(v: Vehicle, blockId: string) {
-    const r = await fetch(`/api/vehicles/${v.id}/move`, {
+    const r = await fetch(`/api/vehicles/${v.vehicleRef}/move`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ blockId }),
     });
     const data = await r.json();
     if (!r.ok) return toast.error(data.error ?? "Error");
-    toast.success(`${v.plate} movido: ${data.from} → ${data.to}`);
+    toast.success(`${v.patenteEnmascarada} movido: ${data.from} → ${data.to}`);
     setSelected(null);
     loadAll();
   }
 
   async function registerExit(v: Vehicle) {
-    if (!confirm(`¿Registrar SALIDA de ${v.plate}?`)) return;
+    if (!confirm(`¿Registrar SALIDA de ${v.patenteEnmascarada} (${v.nombreApellido})?`)) return;
     const r = await fetch("/api/access", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        vehicleId: v.id,
+        vehicleId: v.vehicleRef,
         method: "MANUAL",
         direction: "OUT",
       }),
     });
     const data = await r.json();
     if (!r.ok) return toast.error(data.error ?? "Error");
-    toast.success(`${v.plate} salió del estacionamiento`);
+    toast.success(`${v.patenteEnmascarada} salió del estacionamiento`);
     setSelected(null);
     loadAll();
   }
@@ -211,7 +200,7 @@ export default function GuardLive() {
             <I name="search" size={17} />
             <input
               className="input"
-              placeholder="Patente o nombre..."
+              placeholder="Patente exacta o credencial"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -239,22 +228,22 @@ export default function GuardLive() {
             </thead>
             <tbody>
               {filtered.map((v) => (
-                <tr key={v.id} style={{ cursor: "pointer" }} onClick={() => setSelected(v)}>
+                <tr key={v.vehicleRef} style={{ cursor: "pointer" }} onClick={() => setSelected(v)}>
                   <td>
-                    <Plate size="sm">{v.plate}</Plate>
+                    <Plate size="sm">{v.patenteEnmascarada}</Plate>
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{v.owner.name}</div>
-                    {v.owner.credentialId && (
-                      <div className="mono muted" style={{ fontSize: 12 }}>{v.owner.credentialId}</div>
+                    <div style={{ fontWeight: 600 }}>{v.nombreApellido}</div>
+                    {v.vehiculo && (
+                      <div className="muted" style={{ fontSize: 12 }}>{v.vehiculo}</div>
                     )}
                   </td>
                   <td>
-                    {v.currentBlock ? <Badge kind="info">{v.currentBlock.name}</Badge> : <span className="muted">—</span>}
+                    {v.bloque ? <Badge kind="info">{v.bloque.name}</Badge> : <span className="muted">—</span>}
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    <Badge kind={v.authorized ? "go" : "no"}>
-                      {v.authorized ? "Autorizado" : "Bloqueado"}
+                    <Badge kind={v.veredicto === "ALLOW" ? "go" : "no"}>
+                      {v.veredicto === "ALLOW" ? "Autorizado" : v.motivo === "VEHICULO_ROBADO" ? "Encargo por robo" : "Denegado"}
                     </Badge>
                   </td>
                 </tr>
@@ -298,34 +287,25 @@ function VehicleDialog({
   return (
     <Modal title="Detalle del vehículo" onClose={onClose}>
       <div style={{ marginBottom: 12 }}>
-        <Plate size="lg">{vehicle.plate}</Plate>
-        <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
-          {[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "—"}
-          {vehicle.color ? ` · ${vehicle.color}` : ""}
-        </div>
+        <Plate size="lg">{vehicle.patenteEnmascarada}</Plate>
+        <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>{vehicle.vehiculo || "—"}</div>
       </div>
 
       <Card pad="sm" style={{ marginBottom: 10 }}>
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
           <I name="user" size={16} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>{vehicle.owner.name}</div>
-            <div className="muted" style={{ fontSize: 12 }}>{vehicle.owner.email}</div>
+            <div style={{ fontWeight: 600 }}>{vehicle.nombreApellido}</div>
           </div>
-          <Badge kind="info">{vehicle.owner.role}</Badge>
-        </div>
-        <div className="row between" style={{ fontSize: 13, marginTop: 8 }}>
-          <span className="muted">Credencial</span>
-          <span className="mono">{vehicle.owner.credentialId ?? "—"}</span>
         </div>
         <div className="row between" style={{ fontSize: 13, marginTop: 6 }}>
           <span className="muted">Bloque actual</span>
-          <Badge kind="info">{vehicle.currentBlock?.name ?? "—"}</Badge>
+          <Badge kind="info">{vehicle.bloque?.name ?? "—"}</Badge>
         </div>
         <div className="row between" style={{ fontSize: 13, marginTop: 6 }}>
           <span className="muted">Autorización</span>
-          <Badge kind={vehicle.authorized ? "go" : "no"}>
-            {vehicle.authorized ? "Autorizado" : "Bloqueado"}
+          <Badge kind={vehicle.veredicto === "ALLOW" ? "go" : "no"}>
+            {vehicle.veredicto === "ALLOW" ? "Autorizado" : "Denegado"}
           </Badge>
         </div>
       </Card>
@@ -333,13 +313,13 @@ function VehicleDialog({
       <div className="field" style={{ marginBottom: 12 }}>
         <div className="row between" style={{ alignItems: "center" }}>
           <label className="field-lbl" htmlFor="corregir-bloque">Corregir bloque asignado</label>
-          <Badge kind="info">Actual: {vehicle.currentBlock?.name ?? "—"}</Badge>
+          <Badge kind="info">Actual: {vehicle.bloque?.name ?? "—"}</Badge>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <select id="corregir-bloque" className="select" style={{ flex: 1 }} value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">Seleccionar nuevo bloque…</option>
             {blocks
-              .filter((b) => b.id !== vehicle.currentBlock?.id)
+              .filter((b) => b.id !== vehicle.bloque?.id)
               .map((b) => {
                 const closed = b.entryAllowed === false;
                 return (

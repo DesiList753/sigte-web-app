@@ -31,7 +31,7 @@ export const PATCH = withTenant<{ id: string }>(async (req, { session, params })
     where: { id: vehicle.id },
     data: parsed.data,
   });
-  return NextResponse.json({ vehicle: toVehicleJSON(updated) });
+  return NextResponse.json({ vehicle: toVehicleJSON(updated, session.role === "GUARD" ? "masked" : "full") });
 });
 
 export const DELETE = withTenant<{ id: string }>(async (_req, { session, params }) => {

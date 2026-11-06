@@ -42,7 +42,7 @@ describe("GET /api/access/lookup", () => {
     vi.mocked(prisma.vehicle.findFirst).mockImplementation(onlyInOrg(ORG_B, vehicleB));
     const { token } = await signQrToken({ vehicleId: vehicleB.id, organizationId: ORG_B, issuedBy: vehicleB.ownerId });
     const body = await (await lookup(`qr=${encodeURIComponent(token)}`)).json();
-    expect(body.vehicle).toBeNull();
+    expect(body.verdict).toBeNull();
     expect(body.qrError).toBe("invalido");
     expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
   });
@@ -70,11 +70,11 @@ describe("GET /api/access/lookup", () => {
       owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [] },
     }) as never);
     const req = await tenantRequest("/api/access/lookup?plate=AA1111", {
-      role: "GUARD",
+      role: "ADMIN",
       plan: { name: "Básico", features: ["QR"] },
     });
     const body = await (await GET(req, params({}))).json();
-    expect(body.openInfractions).toBe(0);
+    expect(body.admin.openInfractions).toBe(0);
     expect(prisma.infraction.count).not.toHaveBeenCalled();
   });
 
@@ -87,15 +87,15 @@ describe("GET /api/access/lookup", () => {
     });
   });
 
-  it("muestra la credencial y el rol del dueño solo en esta organización", async () => {
+  it("al ADMIN le muestra la credencial y el rol del dueño solo en esta organización", async () => {
     vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(withCipher({
       id: "89259b21-7e60-45a7-85df-2da67036b196",
       organizationId: ORG_A,
       plate: "AA1111",
       owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
     }) as never);
-    const body = await (await lookup("plate=AA1111")).json();
-    expect(body.vehicle.owner).toEqual({ id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", role: "USER", credentialId: "C-A" });
+    const body = await (await GET(await tenantRequest("/api/access/lookup?plate=AA1111", { role: "ADMIN" }), params({}))).json();
+    expect(body.admin.owner).toEqual({ id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", role: "USER", credentialId: "C-A" });
     const args = vi.mocked(prisma.vehicle.findUnique).mock.calls[0][0] as {
       include: { owner: { select: { memberships: { where: unknown } } } };
     };

@@ -5,44 +5,59 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
-import { ownerSelect, withFlatOwner } from "@/lib/members";
+import { memberByCredential, ownerSelect, withFlatOwner } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
 import { isUuid } from "@/lib/ids";
-import { plateIndexFor, plateWhere, toVehicleJSON, vehicleCreateData } from "@/lib/pii";
+import { plateIndexFor, plateWhere, toGuardVerdict, toVehicleJSON, vehicleCreateData } from "@/lib/pii";
 import { looksLikePlate, maskPlate } from "@/lib/masking";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const plate = url.searchParams.get("plate")?.trim();
+  const credential = url.searchParams.get("credential")?.trim();
   const inside = url.searchParams.get("inside") === "true";
   const blockId = url.searchParams.get("blockId");
   if (blockId && !isUuid(blockId)) return jsonError(400, "Identificador inválido");
+  const organizationId = session.organizationId;
 
-  const where: Prisma.VehicleWhereInput = { organizationId: session.organizationId, archivedAt: null };
+  const where: Prisma.VehicleWhereInput = { organizationId, archivedAt: null };
   if (session.role === "USER") where.ownerId = session.sub;
+  if (inside) where.currentBlockId = { not: null };
+  if (blockId) where.currentBlockId = blockId;
+  const include = { owner: { select: ownerSelect(organizationId) }, currentBlock: true } as const;
+
+  // Fase 7 (RT-03, D8): el guardia solo busca por patente o credencial EXACTAS
+  // (nunca por nombre ni correo) o lista lo que está dentro del estacionamiento,
+  // y recibe veredictos minimizados.
+  // Las pantallas de caseta piden view=guard: también un ADMIN que atiende la
+  // caseta recibe la vista minimizada.
+  if (session.role === "GUARD" || (session.role === "ADMIN" && url.searchParams.get("view") === "guard")) {
+    const term = plate ?? q;
+    if (term && looksLikePlate(term)) {
+      where.plateIndex = plateIndexFor(organizationId, term);
+    } else if (credential || term) {
+      const member = await memberByCredential(organizationId, (credential ?? term)!);
+      if (!member) return NextResponse.json({ vehicles: [] });
+      where.ownerId = member.userId;
+    } else if (!inside) {
+      return jsonError(400, "Busca por patente o credencial");
+    }
+    const vehicles = await prisma.vehicle.findMany({ where, orderBy: { createdAt: "desc" }, include, take: 200 });
+    return NextResponse.json({ vehicles: vehicles.map((v) => toGuardVerdict(v)) });
+  }
 
   // Fase 5 (D1): la patente cifrada solo admite búsqueda EXACTA por índice ciego.
   // Se eliminan las búsquedas parciales por patente, correo y RUT.
   if (q) {
     const byName = { owner: { name: { contains: q, mode: "insensitive" as const } } };
-    where.OR = looksLikePlate(q) ? [{ plateIndex: plateIndexFor(session.organizationId, q) }, byName] : [byName];
+    where.OR = looksLikePlate(q) ? [{ plateIndex: plateIndexFor(organizationId, q) }, byName] : [byName];
   } else if (plate) {
-    where.plateIndex = plateIndexFor(session.organizationId, plate);
+    where.plateIndex = plateIndexFor(organizationId, plate);
   }
 
-  if (inside) where.currentBlockId = { not: null };
-  if (blockId) where.currentBlockId = blockId;
-
-  const vehicles = await prisma.vehicle.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      owner: { select: ownerSelect(session.organizationId) },
-      currentBlock: true,
-    },
-  });
-  return NextResponse.json({ vehicles: vehicles.map((v) => toVehicleJSON(withFlatOwner(v), session.role === "GUARD" ? "masked" : "full")) });
+  const vehicles = await prisma.vehicle.findMany({ where, orderBy: { createdAt: "desc" }, include });
+  return NextResponse.json({ vehicles: vehicles.map((v) => toVehicleJSON(withFlatOwner(v))) });
 });
 
 const createSchema = z.object({

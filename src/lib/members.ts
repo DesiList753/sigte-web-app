@@ -6,11 +6,11 @@ export function ownerSelect(organizationId: string) {
     id: true,
     name: true,
     email: true,
-    memberships: { where: { organizationId }, select: { role: true, credentialId: true } },
+    memberships: { where: { organizationId }, select: { role: true, credentialId: true, active: true } },
   } satisfies Prisma.UserSelect;
 }
 
-type WithMemberships = { memberships: { role: Role; credentialId: string | null }[] };
+type WithMemberships = { memberships: { role: Role; credentialId: string | null; active?: boolean }[] };
 
 export function flattenOwner<T extends WithMemberships>(owner: T) {
   const { memberships, ...rest } = owner;

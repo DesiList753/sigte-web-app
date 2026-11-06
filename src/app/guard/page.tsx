@@ -8,15 +8,22 @@ import { I } from "@/components/Icon";
 import { QrScanner } from "@/components/QrScanner";
 import { useFeature } from "@/components/PlanContext";
 
-type Vehicle = {
-  id: string;
-  plate: string;
-  make: string | null;
-  model: string | null;
-  color: string | null;
-  authorized: boolean;
-  owner: { id: string; name: string; email: string; credentialId: string | null };
-  currentBlock: { id: string; name: string } | null;
+/** Veredicto minimizado de caseta (Fase 7, D7): sin RUT, correo, credencial, rol ni infracciones. */
+type Verdict = {
+  veredicto: "ALLOW" | "DENY";
+  autorizado: boolean;
+  motivo?: "VEHICULO_ROBADO" | "VEHICULO_NO_AUTORIZADO" | "MIEMBRO_INACTIVO";
+  forzable?: boolean;
+  nombreApellido: string;
+  patenteEnmascarada: string;
+  vehiculo: string;
+  vehicleRef: string;
+  bloque: { id: string; name: string } | null;
+};
+const MOTIVO: Record<NonNullable<Verdict["motivo"]>, string> = {
+  VEHICULO_ROBADO: "Vehículo con encargo por robo: no permitir el ingreso y avisar a Seguridad",
+  VEHICULO_NO_AUTORIZADO: "Vehículo no autorizado",
+  MIEMBRO_INACTIVO: "El titular no está activo en la organización",
 };
 type Block = {
   id: string;
@@ -29,7 +36,7 @@ type Block = {
   isDefault: boolean;
 };
 type Totals = { inside: number; capacity: number; free: number; defaultBlockId: string | null };
-type LookupResponse = { vehicle: Vehicle | null; openInfractions?: number; qrError?: "invalido" | "expirado" | "usado" };
+type LookupResponse = { verdict: Verdict | null; qrError?: "invalido" | "expirado" | "usado" };
 
 export default function GuardAccess() {
   const qrEnabled = useFeature("QR");
@@ -62,11 +69,11 @@ export default function GuardAccess() {
       `/api/access/lookup?${mode}=${encodeURIComponent(v)}`
     ).then((r) => r.json());
     setResult(r);
-    setIdentifiedBy(r.vehicle ? { mode, value: v } : null);
+    setIdentifiedBy(r.verdict ? { mode, value: v } : null);
     if (r.qrError === "expirado") toast.error("QR expirado (válido por 5 minutos)");
     else if (r.qrError === "invalido") toast.error("QR inválido o falsificado");
     else if (r.qrError === "usado") toast.error("Este QR ya fue utilizado. Pide al conductor que genere uno nuevo.");
-    else if (!r.vehicle) toast.error("Vehículo no encontrado en el sistema");
+    else if (!r.verdict) toast.error("Vehículo no encontrado en el sistema");
   }
 
   function handleScan(text: string) {
@@ -76,7 +83,7 @@ export default function GuardAccess() {
   }
 
   async function register(direction: "IN" | "OUT") {
-    if (!result?.vehicle || !identifiedBy) return;
+    if (!result?.verdict || !identifiedBy) return;
     setBusy(true);
     try {
       const credential =
@@ -107,6 +114,41 @@ export default function GuardAccess() {
         toast.success(direction === "IN" ? "Ingreso registrado" : "Salida registrada");
         setQuery("");
         setResult(null);
+        refreshParking();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Ingreso forzado (C4): MANUAL + motivo; nunca disponible ante un robo. */
+  async function forceEntry() {
+    if (!result?.verdict?.forzable) return;
+    const note = window.prompt("Motivo del ingreso forzado (queda registrado en la bitácora):")?.trim();
+    if (!note || note.length < 5) {
+      if (note !== undefined) toast.error("Indica un motivo de al menos 5 caracteres");
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          method: "MANUAL",
+          vehicleId: result.verdict.vehicleRef,
+          direction: "IN",
+          note,
+          blockId: selectedBlock || undefined,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) toast.error(data.error ?? "No se pudo registrar");
+      else {
+        toast.success("Ingreso forzado registrado");
+        setQuery("");
+        setResult(null);
+        setIdentifiedBy(null);
         refreshParking();
       }
     } finally {
@@ -219,10 +261,10 @@ export default function GuardAccess() {
           <QrScanner onScan={handleScan} onClose={() => setScanning(false)} />
         )}
 
-        {result?.vehicle && (
-          <VehicleCard
-            vehicle={result.vehicle}
-            openInfractions={result.openInfractions ?? 0}
+        {result?.verdict && (
+          <VerdictCard
+            verdict={result.verdict}
+            onForce={forceEntry}
             blocks={blocks}
             defaultBlock={defaultBlock}
             selectedBlock={selectedBlock}
@@ -237,9 +279,9 @@ export default function GuardAccess() {
   );
 }
 
-function VehicleCard({
-  vehicle,
-  openInfractions,
+function VerdictCard({
+  verdict,
+  onForce,
   blocks,
   defaultBlock,
   selectedBlock,
@@ -248,8 +290,8 @@ function VehicleCard({
   onIn,
   onOut,
 }: {
-  vehicle: Vehicle;
-  openInfractions: number;
+  verdict: Verdict;
+  onForce: () => void;
   blocks: Block[];
   defaultBlock?: Block;
   selectedBlock: string;
@@ -258,42 +300,49 @@ function VehicleCard({
   onIn: () => void;
   onOut: () => void;
 }) {
+  const inside = !!verdict.bloque;
   const targetBlock = selectedBlock
     ? blocks.find((b) => b.id === selectedBlock)
     : defaultBlock;
-  const targetClosed = !vehicle.currentBlock && targetBlock?.entryAllowed === false;
+  const targetClosed = !inside && targetBlock?.entryAllowed === false;
+  const allow = verdict.veredicto === "ALLOW";
 
   return (
     <Card pad="sm" style={{ marginTop: 16 }}>
+      <div
+        role="status"
+        aria-live="assertive"
+        style={{
+          borderRadius: 10,
+          padding: "14px 16px",
+          marginBottom: 14,
+          background: allow ? "var(--ok-050)" : "var(--no-050)",
+          color: allow ? "var(--ok-700)" : "var(--no-700)",
+          fontWeight: 700,
+          fontSize: 20,
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <I name={allow ? "check" : "x"} size={24} />
+        {allow ? "ACCESO AUTORIZADO" : "ACCESO DENEGADO"}
+      </div>
+      {!allow && verdict.motivo && (
+        <p style={{ fontSize: 13.5, marginBottom: 12, fontWeight: 600 }}>{MOTIVO[verdict.motivo]}</p>
+      )}
       <div className="row between" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <Plate size="lg">{vehicle.plate}</Plate>
-          <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>
-            {[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "—"}
-            {vehicle.color ? ` · ${vehicle.color}` : ""}
-          </p>
-          <p style={{ fontSize: 13, marginTop: 8 }}>
-            <span className="muted">Dueño: </span>
-            <span style={{ fontWeight: 600 }}>{vehicle.owner.name}</span>
-            {vehicle.owner.credentialId && (
-              <span className="mono muted" style={{ marginLeft: 8, fontSize: 12 }}>
-                ({vehicle.owner.credentialId})
-              </span>
-            )}
+          <Plate size="lg">{verdict.patenteEnmascarada}</Plate>
+          <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>{verdict.vehiculo || "—"}</p>
+          <p style={{ fontSize: 15, marginTop: 8, fontWeight: 600 }}>{verdict.nombreApellido}</p>
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Compara los caracteres visibles con la patente del vehículo.
           </p>
         </div>
-        <div className="row" style={{ gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Badge kind={vehicle.authorized ? "go" : "no"}>
-            {vehicle.authorized ? "AUTORIZADO" : "BLOQUEADO"}
-          </Badge>
-          {vehicle.currentBlock && <Badge kind="info">{vehicle.currentBlock.name}</Badge>}
-          {openInfractions > 0 && (
-            <Badge kind="wait">{openInfractions} infracción(es)</Badge>
-          )}
-        </div>
+        {verdict.bloque && <Badge kind="info">{verdict.bloque.name}</Badge>}
       </div>
-
-      {!vehicle.currentBlock && (
+      {!inside && allow && (
         <div className="field" style={{ marginTop: 14 }}>
           <div className="row between" style={{ alignItems: "center" }}>
             <label className="field-lbl" htmlFor="bloque-asignar">Bloque a asignar (opcional)</label>
@@ -347,16 +396,21 @@ function VehicleCard({
           className="btn primary lg"
           style={{ flex: 1 }}
           onClick={onIn}
-          disabled={busy || !vehicle.authorized || !!vehicle.currentBlock || targetClosed}
+          disabled={busy || !allow || inside || targetClosed}
         >
           <I name="login" size={18} />
           Registrar ingreso
         </button>
+        {!allow && !inside && verdict.forzable && (
+          <button className="btn lg" style={{ flex: 1 }} onClick={onForce} disabled={busy}>
+            Forzar ingreso…
+          </button>
+        )}
         <button
           className="btn lg"
           style={{ flex: 1 }}
           onClick={onOut}
-          disabled={busy || !vehicle.currentBlock}
+          disabled={busy || !inside}
         >
           <I name="logout" size={18} />
           Registrar salida

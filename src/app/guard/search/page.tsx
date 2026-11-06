@@ -5,35 +5,22 @@ import { useSearchParams } from "next/navigation";
 import { Card, Plate, Badge } from "@/components/ui-system";
 import { I } from "@/components/Icon";
 
-type Vehicle = {
-  id: string;
-  plate: string;
-  make: string | null;
-  model: string | null;
-  color: string | null;
-  authorized: boolean;
-  owner: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    credentialId: string | null;
-  };
-  currentBlock: { id: string; name: string } | null;
+/** Veredicto minimizado (Fase 7, D7). */
+type Verdict = {
+  veredicto: "ALLOW" | "DENY";
+  motivo?: string;
+  nombreApellido: string;
+  patenteEnmascarada: string;
+  vehiculo: string;
+  vehicleRef: string;
+  bloque: { id: string; name: string } | null;
 };
-
-function roleChip(role: string): string {
-  const r = role.toUpperCase();
-  if (r === "ADMIN") return "admin";
-  if (r === "GUARD") return "guardia";
-  return "funcionario";
-}
 
 function GuardSearchInner() {
   const sp = useSearchParams();
   const [scope, setScope] = useState<"inside" | "all">("inside");
   const [q, setQ] = useState(sp.get("q") ?? "");
-  const [results, setResults] = useState<Vehicle[]>([]);
+  const [results, setResults] = useState<Verdict[]>([]);
   const [loading, setLoading] = useState(false);
 
   // El topbar de PanelShell empuja /guard/search?q=...; reflejarlo en el input.
@@ -53,7 +40,12 @@ function GuardSearchInner() {
   async function run() {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      // Fase 7: solo patente o credencial exactas; "todos" exige una búsqueda.
+      if (scope === "all" && !q.trim()) {
+        setResults([]);
+        return;
+      }
+      const params = new URLSearchParams({ view: "guard" });
       if (q.trim()) params.set("q", q.trim());
       if (scope === "inside") params.set("inside", "true");
       const r = await fetch(`/api/vehicles?${params.toString()}`).then((r) => r.json());
@@ -73,7 +65,7 @@ function GuardSearchInner() {
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontFamily: "var(--ff-display)", fontSize: 24 }}>Buscar vehículos</h1>
         <p className="muted" style={{ fontSize: 13 }}>
-          Por patente, nombre del usuario, email o credencial
+          Por patente o credencial (búsqueda exacta)
         </p>
       </div>
 
@@ -98,9 +90,7 @@ function GuardSearchInner() {
             autoFocus
             className="input"
             placeholder={
-              scope === "inside"
-                ? "Patente o nombre del dueño..."
-                : "Buscar en toda la base..."
+              scope === "inside" ? "Patente exacta (ej. BBCL12) o credencial" : "Patente exacta o credencial"
             }
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -118,7 +108,7 @@ function GuardSearchInner() {
         </p>
         {results.length === 0 && !loading ? (
           <p className="muted" style={{ textAlign: "center", padding: 32 }}>
-            {q ? "Sin coincidencias" : "Escribí algo para buscar…"}
+            {q ? "Sin coincidencias" : "Escribe una patente o credencial para buscar…"}
           </p>
         ) : (
           <table className="table">
@@ -126,45 +116,25 @@ function GuardSearchInner() {
               <tr>
                 <th>Patente</th>
                 <th>Vehículo</th>
-                <th>Propietario</th>
-                <th>Rol</th>
+                <th>Titular</th>
                 <th style={{ textAlign: "right" }}>Estado</th>
               </tr>
             </thead>
             <tbody>
               {results.map((v) => (
-                <tr key={v.id}>
+                <tr key={v.vehicleRef}>
                   <td>
-                    <Plate size="sm">{v.plate}</Plate>
+                    <Plate size="sm">{v.patenteEnmascarada}</Plate>
                   </td>
-                  <td className="muted" style={{ fontSize: 12.5 }}>
-                    {[v.make, v.model].filter(Boolean).join(" ") || "Sin datos"}
-                    {v.color ? ` · ${v.color}` : ""}
-                  </td>
-                  <td>
-                    <div className="row" style={{ gap: 8, alignItems: "center" }}>
-                      <span className="avatar sm">
-                        {v.owner.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 600 }}>{v.owner.name}</div>
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          {v.owner.email}
-                          {v.owner.credentialId && ` · ${v.owner.credentialId}`}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span className={"chip-role " + roleChip(v.owner.role)}>{v.owner.role}</span>
-                  </td>
+                  <td className="muted" style={{ fontSize: 12.5 }}>{v.vehiculo || "Sin datos"}</td>
+                  <td style={{ fontWeight: 600 }}>{v.nombreApellido}</td>
                   <td style={{ textAlign: "right" }}>
                     <div className="col" style={{ gap: 4, alignItems: "flex-end" }}>
-                      <Badge kind={v.authorized ? "go" : "no"}>
-                        {v.authorized ? "Autorizado" : "Bloqueado"}
+                      <Badge kind={v.veredicto === "ALLOW" ? "go" : "no"}>
+                        {v.veredicto === "ALLOW" ? "Autorizado" : v.motivo === "VEHICULO_ROBADO" ? "Encargo por robo" : "Denegado"}
                       </Badge>
-                      {v.currentBlock ? (
-                        <Badge kind="info">{v.currentBlock.name}</Badge>
+                      {v.bloque ? (
+                        <Badge kind="info">{v.bloque.name}</Badge>
                       ) : (
                         <span className="muted" style={{ fontSize: 11 }}>Fuera</span>
                       )}

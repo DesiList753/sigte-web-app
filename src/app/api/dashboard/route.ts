@@ -5,6 +5,7 @@ import { loadBlockingEventsByBlock } from "@/lib/events";
 import { limitUsage } from "@/lib/plan";
 import { dayKey, hourOf, startOfDay } from "@/lib/time";
 import { maskedPlateOf, readPlate } from "@/lib/pii";
+import { maskName } from "@/lib/masking";
 
 export const GET = withTenant(async (_req, { session }) => {
   const now = new Date();
@@ -135,7 +136,8 @@ export const GET = withTenant(async (_req, { session }) => {
   const topVehicles = topVehiclesRaw.map((row) => {
     const v = topById.get(row.vehicleId);
     const plate = v ? (session.role === "ADMIN" ? readPlate(v) : maskedPlateOf(v)) : "?";
-    return { plate, owner: v?.owner?.name ?? "—", count: row._count.vehicleId };
+    const owner = v?.owner?.name ? (session.role === "ADMIN" ? v.owner.name : maskName(v.owner.name)) : "—";
+    return { plate, owner, count: row._count.vehicleId };
   });
 
   const plan =
