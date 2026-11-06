@@ -404,3 +404,51 @@ model SecurityAuditLog {
   @@index([subjectRef])
   @@index([eventType, sequence])
 }
+
+// Eventos de seguridad (Fase 4, RQ-07). Sin datos personales: refs HMAC y códigos.
+enum SecurityEventType {
+  AUTH_FAILURE
+  AUTH_LOCKED
+  CAPTCHA_REQUIRED
+  CAPTCHA_FAILED
+  CAPTCHA_PASSED
+  RATE_LIMITED
+  GLOBAL_CAPTCHA_ON
+  QR_INVALID
+  QR_EXPIRED
+  QR_REPLAY
+  RBAC_DENIED
+  TENANT_DENIED
+  LPR_KEY_INVALID
+  LPR_OFFLINE
+  LPR_ONLINE
+  PII_VIEW
+  STOLEN_VEHICLE_ACCESS_ATTEMPT
+  ACCESS_OVERRIDDEN
+  DRIVER_VERIFY_FAILED
+}
+
+enum SecuritySeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model SecurityEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  type           SecurityEventType
+  severity       SecuritySeverity
+  organizationId String?           @db.Uuid
+  sessionRef     String?
+  actorRef       String?
+  // HMAC de la IP: solo forense, NUNCA para limitar la tasa (D2).
+  ipRef          String?
+  route          String
+  detail         Json?
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([type, createdAt])
+  @@index([createdAt])
+}

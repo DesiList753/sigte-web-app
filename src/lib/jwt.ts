@@ -14,6 +14,8 @@ export type SessionPayload = {
   role: Role;
   name: string;
   organizationId: string | null;
+  /** Identificador de sesión emitido por el servidor (Fase 8, limitador de tasa). */
+  sid?: string;
 };
 
 export async function signToken(payload: SessionPayload): Promise<string> {

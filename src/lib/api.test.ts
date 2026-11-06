@@ -2,6 +2,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return { prisma: mockPrismaWithAudit({ securityEvent: { create: vi.fn().mockResolvedValue({ id: "x" }) } }) };
+});
 
 import { loadActor } from "@/lib/actor";
 import { COOKIE_NAME, signToken } from "@/lib/jwt";
@@ -140,5 +144,16 @@ describe("validación de identificadores (Fase 0)", () => {
     );
     expect(res.status).toBe(400);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("eventos de denegación (Fase 4)", () => {
+  it("un rol insuficiente registra RBAC_DENIED", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    const res = await withTenant(vi.fn(), { roles: ["ADMIN"] })(await tenantRequest("/api/x", { role: "GUARD" }), params({}));
+    expect(res.status).toBe(403);
+    expect(vi.mocked(prisma.securityEvent.create)).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: "RBAC_DENIED", route: "/api/x", detail: { reason: "GUARD", method: "GET" } }),
+    });
   });
 });

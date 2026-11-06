@@ -10,6 +10,8 @@ import {
 } from "./auth";
 import { featureBlock, type PlanBlock } from "./plan";
 import { invalidIdParam } from "./ids";
+import { securityEventFrom } from "./security-events";
+import type { SessionPayload } from "./jwt";
 
 export type TenantHandler<T = unknown> = (
   req: NextRequest,
@@ -28,14 +30,24 @@ export function withTenant<T = Record<string, never>>(
   opts?: { roles?: TenantRole[]; feature?: PlanFeature }
 ) {
   return async (req: NextRequest, ctx: { params: Promise<T> }) => {
-    const actor = await resolveActor(await getSessionFromRequest(req));
-    if (!actor) return jsonError(401, "No autenticado");
+    const token = await getSessionFromRequest(req);
+    const actor = await resolveActor(token);
+    if (!actor) {
+      // Token válido pero membresía inactiva, rol cambiado u organización ajena.
+      if (token) await denied(req, "TENANT_DENIED", token, "SESSION_REVOKED");
+      return jsonError(401, "No autenticado");
+    }
     const session = asTenant(actor);
-    if (!session) return jsonError(403, "Acceso denegado");
+    if (!session) {
+      await denied(req, "TENANT_DENIED", token!, "NOT_A_TENANT");
+      return jsonError(403, "Acceso denegado");
+    }
     if (actor.organization?.status !== "ACTIVE") {
+      await denied(req, "TENANT_DENIED", token!, "ORG_SUSPENDED");
       return jsonError(403, "La cuenta de tu organización está suspendida", { code: "ORG_SUSPENDED" });
     }
     if (opts?.roles && !opts.roles.includes(session.role)) {
+      await denied(req, "RBAC_DENIED", token!, session.role);
       return jsonError(403, "Acceso denegado para el rol " + session.role);
     }
     const blocked = opts?.feature ? featureBlock(session.plan, opts.feature) : null;
@@ -46,15 +58,33 @@ export function withTenant<T = Record<string, never>>(
   };
 }
 
+/** RBAC_DENIED / TENANT_DENIED (Fase 4). El rol o motivo va como código, sin datos personales. */
+function denied(req: NextRequest, type: "RBAC_DENIED" | "TENANT_DENIED", token: SessionPayload, reason: string) {
+  return securityEventFrom(req, {
+    type,
+    organizationId: token.organizationId,
+    userId: token.sub,
+    sessionId: token.sid ?? null,
+    detail: { reason, method: req.method },
+  });
+}
+
 export function planError(block: PlanBlock) {
   return jsonError(403, block.message, block.extra);
 }
 
 export function withPlatform<T = Record<string, never>>(handler: PlatformHandler<T>) {
   return async (req: NextRequest, ctx: { params: Promise<T> }) => {
-    const actor = await resolveActor(await getSessionFromRequest(req));
-    if (!actor) return jsonError(401, "No autenticado");
-    if (actor.role !== "SUPER_ADMIN") return jsonError(403, "Acceso denegado");
+    const token = await getSessionFromRequest(req);
+    const actor = await resolveActor(token);
+    if (!actor) {
+      if (token) await denied(req, "TENANT_DENIED", token, "SESSION_REVOKED");
+      return jsonError(401, "No autenticado");
+    }
+    if (actor.role !== "SUPER_ADMIN") {
+      await denied(req, "RBAC_DENIED", token!, actor.role);
+      return jsonError(403, "Acceso denegado");
+    }
     const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
     if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
     return handler(req, {
