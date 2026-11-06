@@ -20,7 +20,6 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyMemberOf, params, scopedTo, tenantRequest } from "@/test/tenant";
-import { withCipher } from "@/test/fixtures";
 import { plateWhere } from "@/lib/pii";
 
 async function post(role: "USER" | "ADMIN", body: Record<string, unknown>, sub?: string) {
