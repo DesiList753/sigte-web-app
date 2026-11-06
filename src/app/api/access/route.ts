@@ -9,6 +9,8 @@ import { findBlockingEventForBlock } from "@/lib/events";
 import { featureBlock } from "@/lib/plan";
 import { verifyQrToken } from "@/lib/qr";
 import { actorRef, sealAccess } from "@/lib/audit";
+import { maskedPlateOf, plateWhere, toVehicleJSON } from "@/lib/pii";
+import { maskName } from "@/lib/masking";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
@@ -33,9 +35,17 @@ export const GET = withTenant(async (req, { session }) => {
     },
   });
 
+  // Fase 5/7: patente descifrada en el servidor; el guardia la recibe enmascarada
+  // y con el dueño como "Nombre I.".
+  const guardView = session.role === "GUARD";
+  const view = logs.map(({ vehicle, ...l }) => {
+    const v = toVehicleJSON(vehicle, guardView ? "masked" : "full");
+    return { ...l, vehicle: { ...v, owner: v.owner && { ...v.owner, name: guardView ? maskName(v.owner.name) : v.owner.name } } };
+  });
+
   if (format === "csv") {
     const headers = ["timestamp", "plate", "owner", "method", "direction", "block", "guard", "authorized", "note"];
-    const rows = logs.map((l) => [
+    const rows = view.map((l) => [
       l.timestamp.toISOString(),
       l.vehicle.plate,
       l.vehicle.owner?.name ?? "",
@@ -53,7 +63,7 @@ export const GET = withTenant(async (req, { session }) => {
     });
   }
 
-  return NextResponse.json({ logs });
+  return NextResponse.json({ logs: view });
 });
 
 const logSchema = z.object({
@@ -81,8 +91,7 @@ export const POST = withTenant(
     if (body.vehicleId) {
       vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId, archivedAt: null } });
     } else if (body.plate) {
-      const plate = body.plate.toUpperCase().replace(/\s+/g, "");
-      vehicle = await prisma.vehicle.findUnique({ where: { organizationId_plate: { organizationId, plate } } });
+      vehicle = await prisma.vehicle.findUnique({ where: plateWhere(organizationId, body.plate) });
     } else if (body.qrToken) {
       const verified = verifyQrToken(body.qrToken);
       if (!verified.ok) {
@@ -148,25 +157,27 @@ export const POST = withTenant(
           authorized: vehicle.authorized,
           note: body.note ?? warning,
         },
-        include: {
-          vehicle: { include: { owner: { select: { id: true, name: true, email: true } } } },
-          block: true,
-        },
+        include: { block: true },
       });
       await tx.vehicle.update({
         where: { id: vehicle.id },
         data: { currentBlockId: body.direction === "IN" ? blockToAssign : null },
       });
+      // La notificación nunca lleva la patente en claro (Fase 5).
+      const plate = maskedPlateOf(vehicle);
       const message =
         body.direction === "IN"
-          ? `Vehículo ${vehicle.plate} ingresó${created.block ? ` a ${created.block.name}` : ""}.`
-          : `Vehículo ${vehicle.plate} salió.`;
+          ? `Vehículo ${plate} ingresó${created.block ? ` a ${created.block.name}` : ""}.`
+          : `Vehículo ${plate} salió.`;
       await tx.notification.create({ data: { organizationId, userId: vehicle.ownerId, title, message } });
       await sealAccess(tx, created, { actorRef: actorRef(session.sub) });
       return created;
     });
 
-    return NextResponse.json({ log, authorized: vehicle.authorized, warning }, { status: 201 });
+    return NextResponse.json(
+      { log: { ...log, vehicle: toVehicleJSON(vehicle, session.role === "GUARD" ? "masked" : "full") }, authorized: vehicle.authorized, warning },
+      { status: 201 }
+    );
   },
   { roles: ["GUARD", "ADMIN"] }
 );

@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", async () => {
     prisma: mockPrismaWithAudit({
       vehicle: {
         findFirst: vi.fn(),
-        update: vi.fn().mockResolvedValue({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }),
+        update: vi.fn(async ({ data }: { data: object }) => ({ ...ownedVehicle, ...data })),
         delete: vi.fn().mockResolvedValue({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }),
       },
     }),
@@ -18,8 +18,9 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { DELETE, PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
 
-const ownedVehicle = { id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A };
+const ownedVehicle = withCipher({ id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A });
 
 async function callPatch(
   role: "USER" | "GUARD" | "ADMIN",
@@ -89,7 +90,7 @@ describe("DELETE /api/vehicles/[id]", () => {
     expect(prisma.vehicle.delete).not.toHaveBeenCalled();
     expect(prisma.vehicle.update).toHaveBeenCalledWith({
       where: { id: expect.any(String) },
-      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null },
+      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null, activePlateIndex: null },
     });
   });
 

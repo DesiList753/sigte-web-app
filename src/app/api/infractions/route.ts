@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { sealInfraction } from "@/lib/audit";
+import { maskedPlateOf, plateWhere, toVehicleJSON } from "@/lib/pii";
 
 export const GET = withTenant(async (_req, { session }) => {
   const where: Prisma.InfractionWhereInput = { organizationId: session.organizationId };
@@ -14,12 +15,20 @@ export const GET = withTenant(async (_req, { session }) => {
     where,
     orderBy: { createdAt: "desc" },
     include: {
-      vehicle: { select: { id: true, plate: true } },
+      vehicle: { select: { id: true, plateCipher: true } },
       guard: { select: { id: true, name: true } },
       user: { select: { id: true, name: true, email: true } },
     },
   });
-  return NextResponse.json({ infractions });
+  // Fase 5/7: el guardia recibe la patente enmascarada y sin datos del dueño.
+  const guardView = session.role === "GUARD";
+  return NextResponse.json({
+    infractions: infractions.map(({ vehicle, user, ...i }) => ({
+      ...i,
+      vehicle: toVehicleJSON(vehicle, guardView ? "masked" : "full"),
+      user: guardView ? null : user,
+    })),
+  });
 }, { feature: "INFRACTIONS" });
 
 const createSchema = z.object({
@@ -48,8 +57,7 @@ export const POST = withTenant(
     if (body.vehicleId) {
       vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId, archivedAt: null } });
     } else if (body.plate) {
-      const plate = body.plate.toUpperCase().replace(/\s+/g, "");
-      vehicle = await prisma.vehicle.findUnique({ where: { organizationId_plate: { organizationId, plate } } });
+      vehicle = await prisma.vehicle.findUnique({ where: plateWhere(organizationId, body.plate) });
     }
     if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 
@@ -70,7 +78,7 @@ export const POST = withTenant(
           organizationId,
           userId: vehicle.ownerId,
           title: "Nueva infracción registrada",
-          message: `Patente ${vehicle.plate}: ${body.description}`,
+          message: `Patente ${maskedPlateOf(vehicle)}: ${body.description}`,
         },
       });
       await sealInfraction(tx, created, "INFRACTION_CREATED", session.sub);

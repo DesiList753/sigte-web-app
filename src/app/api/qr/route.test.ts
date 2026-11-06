@@ -15,8 +15,9 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { GET } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
 
-const ownedVehicle = { id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A };
+const ownedVehicle = withCipher({ id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A });
 
 async function callGet(
   role: "USER" | "GUARD" | "ADMIN",
@@ -38,7 +39,8 @@ describe("GET /api/qr", () => {
     const res = await callGet("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.vehicle.plate).toBe("AB1234");
+    // Fase 6: la respuesta solo lleva la patente enmascarada.
+    expect(body.vehicle.plate).toBe("AB**34");
 
     const verified = verifyQrToken(body.token);
     expect(verified).toEqual({ ok: true, vehicleId: "99b5202f-f181-4828-8461-3571f0f67f94", issuedAt: body.issuedAt });

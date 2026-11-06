@@ -17,8 +17,10 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { GET } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
+import { plateWhere } from "@/lib/pii";
 
-const vehicleB = { id: "e2ffbe0e-d97a-4306-89a2-432649482f6e", plate: "BB1111", ownerId: "2549140f-3853-4bd8-8593-0f68ab627390", organizationId: ORG_B };
+const vehicleB = withCipher({ id: "e2ffbe0e-d97a-4306-89a2-432649482f6e", plate: "BB1111", ownerId: "2549140f-3853-4bd8-8593-0f68ab627390", organizationId: ORG_B });
 
 async function lookup(query: string, role: "GUARD" | "USER" = "GUARD") {
   return GET(await tenantRequest(`/api/access/lookup?${query}`, { role }), params({}));
@@ -31,7 +33,7 @@ describe("GET /api/access/lookup", () => {
     vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(null);
     await lookup("plate=bb1111");
     expect(prisma.vehicle.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId_plate: { organizationId: ORG_A, plate: "BB1111" } } })
+      expect.objectContaining({ where: plateWhere(ORG_A, "BB1111") })
     );
   });
 
@@ -52,11 +54,12 @@ describe("GET /api/access/lookup", () => {
   });
 
   it("sin infracciones en el plan no cuenta infracciones abiertas", async () => {
-    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue({
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(withCipher({
       id: "89259b21-7e60-45a7-85df-2da67036b196",
+      organizationId: ORG_A,
       plate: "AA1111",
       owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [] },
-    } as never);
+    }) as never);
     const req = await tenantRequest("/api/access/lookup?plate=AA1111", {
       role: "GUARD",
       plan: { name: "Básico", features: ["QR"] },
@@ -76,11 +79,12 @@ describe("GET /api/access/lookup", () => {
   });
 
   it("muestra la credencial y el rol del dueño solo en esta organización", async () => {
-    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue({
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(withCipher({
       id: "89259b21-7e60-45a7-85df-2da67036b196",
+      organizationId: ORG_A,
       plate: "AA1111",
       owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
-    } as never);
+    }) as never);
     const body = await (await lookup("plate=AA1111")).json();
     expect(body.vehicle.owner).toEqual({ id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", role: "USER", credentialId: "C-A" });
     const args = vi.mocked(prisma.vehicle.findUnique).mock.calls[0][0] as {

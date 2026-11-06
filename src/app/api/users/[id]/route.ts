@@ -5,6 +5,7 @@ import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { recordAudit, type AuditInput } from "@/lib/audit";
 import { memberByCredential } from "@/lib/members";
 import { limitBlock, limitKindFor } from "@/lib/plan";
+import { maskEmail } from "@/lib/masking";
 
 const patchSchema = z.object({
   role: z.enum(["USER", "GUARD", "ADMIN"]).optional(),
@@ -34,7 +35,7 @@ export const PATCH = withTenant<{ id: string }>(
 
     const target = await findMember(params.id, organizationId);
     if (!target) return jsonError(404, "Usuario no encontrado");
-    const email = target.user.email;
+    const email = maskEmail(target.user.email);
 
     const losesAdmin =
       target.role === "ADMIN" &&
@@ -106,7 +107,7 @@ export const DELETE = withTenant<{ id: string }>(
       // Los vehículos se archivan (Fase 2): su historial queda como evidencia.
       await tx.vehicle.updateMany({
         where: { ownerId: params.id, organizationId, archivedAt: null },
-        data: { archivedAt: new Date(), authorized: false, currentBlockId: null },
+        data: { archivedAt: new Date(), authorized: false, currentBlockId: null, activePlateIndex: null },
       });
       await tx.notification.deleteMany({ where: { userId: params.id, organizationId } });
       await tx.membership.delete({ where: { id: target.id } });
@@ -116,7 +117,7 @@ export const DELETE = withTenant<{ id: string }>(
         action: "DELETE",
         entity: "USER",
         entityId: params.id,
-        detail: { email: target.user.email, role: target.role },
+        detail: { userId: params.id, email: maskEmail(target.user.email), role: target.role },
       });
     });
     return NextResponse.json({ ok: true });

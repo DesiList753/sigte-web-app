@@ -33,6 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
+import { rutIndexFor } from "@/lib/pii";
 
 const ORG = {
   id: "1880a14e-add6-4978-8853-156bf346bda4",
@@ -76,7 +77,7 @@ async function existingPerson(overrides: Record<string, unknown> = {}) {
     id: "1185bc8e-750c-4561-86bc-b2da85fe00db",
     passwordHash: await hashPassword(student.password),
     platformAdmin: false,
-    rut: null,
+    rutIndex: null,
     failedLoginAttempts: 0,
     lockedUntil: null,
     memberships: [],
@@ -103,7 +104,7 @@ describe("POST /api/auth/register", () => {
       expect.objectContaining({ where: { slug: "org-a-slug" } })
     );
     expect(prisma.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: "alumna@test.cl", rut: "12.345.678-5", lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4" }),
+      data: expect.objectContaining({ email: "alumna@test.cl", rutCipher: expect.stringMatching(/^v1:/), rutIndex: rutIndexFor("12.345.678-5"), lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4" }),
       select: expect.any(Object),
     });
     expect(prisma.membership.create).toHaveBeenCalledWith({
@@ -116,7 +117,8 @@ describe("POST /api/auth/register", () => {
 
   it("busca el RUT repetido en todo el sistema, porque es de la persona", async () => {
     await POST(request(student));
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { rut: "12.345.678-5" }, select: { id: true } });
+    // Fase 5: el RUT se busca por índice ciego, nunca en claro.
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { rutIndex: rutIndexFor("12.345.678-5") }, select: { id: true } });
   });
 
   it("responde 404 si el slug no existe", async () => {
@@ -175,7 +177,8 @@ describe("POST /api/auth/register", () => {
     await POST(request({ ...student, organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", credentialId: "CRED-1" }));
     const user = vi.mocked(prisma.user.create).mock.calls[0][0] as { data: Record<string, unknown> };
     const member = vi.mocked(prisma.membership.create).mock.calls[0][0] as { data: Record<string, unknown> };
-    expect(user.data.rut).toBeNull();
+    expect(user.data.rutCipher).toBeUndefined();
+    expect(user.data.rutIndex).toBeUndefined();
     expect(member.data).toEqual({ userId: "9b45b481-b6f3-4d01-8149-4e33c3d877e2", organizationId: "1880a14e-add6-4978-8853-156bf346bda4", role: "USER" });
   });
 
@@ -217,7 +220,7 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db" },
-        data: expect.objectContaining({ lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4", rut: "12.345.678-5" }),
+        data: expect.objectContaining({ lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4", rutIndex: rutIndexFor("12.345.678-5") }),
       })
     );
     const [, token] = vi.mocked((await cookies()).set).mock.calls[0];
@@ -241,7 +244,7 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
   });
 
   it("el RUT tiene que coincidir con el de su cuenta", async () => {
-    withExisting(await existingPerson({ rut: "11.111.111-1" }));
+    withExisting(await existingPerson({ rutIndex: rutIndexFor("11.111.111-1") }));
     const res = await POST(request(student));
     expect(res.status).toBe(409);
     expect(prisma.membership.create).not.toHaveBeenCalled();

@@ -17,8 +17,9 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { POST } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
 
-const insideVehicle = {
+const insideVehicle = withCipher({
   id: "99b5202f-f181-4828-8461-3571f0f67f94",
   plate: "AB1234",
   ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
@@ -26,7 +27,7 @@ const insideVehicle = {
   organizationId: ORG_A,
   currentBlockId: "02d32562-c399-4deb-80ff-95d69b636815",
   currentBlock: { id: "02d32562-c399-4deb-80ff-95d69b636815", name: "A" },
-};
+});
 
 async function move(blockId: string, organizationId = ORG_A) {
   const req = await tenantRequest(

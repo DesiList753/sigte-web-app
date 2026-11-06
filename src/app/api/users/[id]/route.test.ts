@@ -65,7 +65,8 @@ describe("PATCH /api/users/[id]", () => {
           action: "ROLE_CHANGE",
           entity: "USER",
           entityId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e",
-          detail: { email: "target@test.cl", from: "USER", to: "GUARD" },
+          // Fase 5: el correo queda enmascarado en la auditoría.
+          detail: { email: "t***@test.cl", from: "USER", to: "GUARD" },
         }) });
   });
 
@@ -165,7 +166,7 @@ describe("DELETE /api/users/[id]", () => {
     // Fase 2: los vehículos se archivan; su historial queda como evidencia.
     expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
       where: { ownerId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A, archivedAt: null },
-      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null },
+      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null, activePlateIndex: null },
     });
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({ where: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
     expect(prisma.user.delete).not.toHaveBeenCalled();

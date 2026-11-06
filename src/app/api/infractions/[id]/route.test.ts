@@ -17,13 +17,15 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
 
 const openInfraction = {
   id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44",
   userId: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
   status: "OPEN",
   organizationId: ORG_A,
-  vehicle: { plate: "AB1234" },
+  vehicleId: "99b5202f-f181-4828-8461-3571f0f67f94",
+  vehicle: withCipher({ id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_A, plate: "AB1234" }),
 };
 
 async function callPatch(

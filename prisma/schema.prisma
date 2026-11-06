@@ -136,7 +136,9 @@ model User {
   name                String
   platformAdmin       Boolean   @default(false)
   phone               String?
-  rut                 String?   @unique
+  // RUT cifrado (AES-256-GCM, AAD "user:<id>:rut") e índice ciego global (Fase 5).
+  rutCipher           String?
+  rutIndex            String?   @unique
   lastOrganizationId  String?   @db.Uuid
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
@@ -191,28 +193,34 @@ model Membership {
 }
 
 model Vehicle {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  plate          String
-  make           String?
-  model          String?
-  color          String?
-  authorized     Boolean      @default(true)
-  ownerId        String       @db.Uuid
-  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  // Patente cifrada (AAD "vehicle:<id>:plate") e índice ciego con ámbito de
+  // organización (Fase 5). activePlateIndex = plateIndex mientras el vehículo
+  // está activo y null al archivarlo: la unicidad solo rige entre activos (Fase 2).
+  plateCipher      String
+  plateIndex       String
+  activePlateIndex String?
+  make             String?
+  model            String?
+  color            String?
+  authorized       Boolean      @default(true)
+  ownerId          String       @db.Uuid
+  owner            User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   // Borrado lógico (Fase 2): un vehículo con historial nunca se elimina físicamente
   // fuera de la depuración (Fase 10).
-  archivedAt     DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  archivedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   accessLogs     AccessLog[]
   infractions    Infraction[]
   currentBlockId String?       @db.Uuid
   currentBlock   ParkingBlock? @relation(fields: [currentBlockId], references: [id])
 
-  @@unique([organizationId, plate])
+  @@unique([organizationId, activePlateIndex])
+  @@index([organizationId, plateIndex])
   @@index([ownerId])
 }
 

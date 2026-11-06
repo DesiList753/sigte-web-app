@@ -4,6 +4,7 @@ import { withTenant } from "@/lib/api";
 import { loadBlockingEventsByBlock } from "@/lib/events";
 import { limitUsage } from "@/lib/plan";
 import { dayKey, hourOf, startOfDay } from "@/lib/time";
+import { maskedPlateOf, readPlate } from "@/lib/pii";
 
 export const GET = withTenant(async (_req, { session }) => {
   const now = new Date();
@@ -127,13 +128,14 @@ export const GET = withTenant(async (_req, { session }) => {
   const topRows = topVehiclesRaw.length
     ? await prisma.vehicle.findMany({
         where: { organizationId, id: { in: topVehiclesRaw.map((r) => r.vehicleId) } },
-        select: { id: true, plate: true, owner: { select: { name: true } } },
+        select: { id: true, plateCipher: true, owner: { select: { name: true } } },
       })
     : [];
   const topById = new Map(topRows.map((v) => [v.id, v]));
   const topVehicles = topVehiclesRaw.map((row) => {
     const v = topById.get(row.vehicleId);
-    return { plate: v?.plate ?? "?", owner: v?.owner?.name ?? "—", count: row._count.vehicleId };
+    const plate = v ? (session.role === "ADMIN" ? readPlate(v) : maskedPlateOf(v)) : "?";
+    return { plate, owner: v?.owner?.name ?? "—", count: row._count.vehicleId };
   });
 
   const plan =

@@ -7,6 +7,7 @@ import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { SIGNUP_PLAN, createOrganization, slugSchema } from "@/lib/organizations";
+import { maskEmail } from "@/lib/masking";
 
 const schema = z.object({
   organizationName: z.string().trim().min(2, "Escribe el nombre de la organización").max(120),
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
         action: "CREATE",
         entity: "USER",
         entityId: result.admin.id,
-        detail: { email, role: "ADMIN" },
+        detail: { userId: result.admin.id, email: maskEmail(email), role: "ADMIN" },
       });
       return result;
     })

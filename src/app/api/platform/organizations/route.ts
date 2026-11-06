@@ -7,6 +7,7 @@ import { jsonError, parseJson, withPlatform } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { createOrganization, slugSchema } from "@/lib/organizations";
 import { usageByOrganization } from "@/lib/usage";
+import { maskEmail } from "@/lib/masking";
 
 export const GET = withPlatform(async () => {
   const [organizations, usage] = await Promise.all([
@@ -79,7 +80,7 @@ export const POST = withPlatform(async (req, { session }) => {
       action: "CREATE",
       entity: "USER",
       entityId: created.admin.id,
-      detail: { email, role: "ADMIN" },
+      detail: { userId: created.admin.id, email: maskEmail(email), role: "ADMIN" },
     });
     return created;
   });

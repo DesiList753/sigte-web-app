@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -10,6 +11,8 @@ import { LOCK_MS, isLocked, minutesRemaining, shouldLock } from "@/lib/loginPoli
 import { memberByCredential } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
 import { formatRut, isValidRut } from "@/lib/rut";
+import { rutData, rutIndexFor } from "@/lib/pii";
+import { maskEmail } from "@/lib/masking";
 
 const targetSchema = z.looseObject({ organizationSlug: z.string().min(1) });
 
@@ -113,7 +116,7 @@ export async function POST(req: NextRequest) {
       id: true,
       passwordHash: true,
       platformAdmin: true,
-      rut: true,
+      rutIndex: true,
       failedLoginAttempts: true,
       lockedUntil: true,
       memberships: { where: { organizationId: org.id }, select: { id: true } },
@@ -143,7 +146,10 @@ export async function POST(req: NextRequest) {
       );
     }
     if (existing.memberships.length > 0) return jsonError(409, "Ya perteneces a esta organización. Inicia sesión.");
-    if (rut && existing.rut && existing.rut !== rut) return jsonError(409, "El RUT no coincide con el de tu cuenta");
+    // Fase 5: el RUT se compara por su índice ciego, nunca en claro.
+    if (rut && existing.rutIndex && existing.rutIndex !== rutIndexFor(rut)) {
+      return jsonError(409, "El RUT no coincide con el de tu cuenta");
+    }
   } else if (data.password.length < 8) {
     return jsonError(400, "La contraseña debe tener al menos 8 caracteres");
   }
@@ -153,9 +159,9 @@ export async function POST(req: NextRequest) {
     if (collision) return jsonError(409, "La credencial ya existe");
   }
 
-  const setsRut = !!rut && !existing?.rut;
+  const setsRut = !!rut && !existing?.rutIndex;
   if (setsRut) {
-    const rutCollision = await prisma.user.findUnique({ where: { rut: rut! }, select: { id: true } });
+    const rutCollision = await prisma.user.findUnique({ where: { rutIndex: rutIndexFor(rut!) }, select: { id: true } });
     if (rutCollision) return jsonError(409, "El RUT ya está registrado");
   }
 
@@ -163,20 +169,28 @@ export async function POST(req: NextRequest) {
   if (limited) return planError(limited);
 
   const passwordHash = existing ? null : await hashPassword(data.password);
+  // El id se genera antes del create porque la AAD del RUT cifrado lo incluye.
+  const newId = randomUUID();
   const user = await prisma.$transaction(async (tx) => {
     const person = existing
       ? await tx.user.update({
           where: { id: existing.id },
-          data: { lastOrganizationId: org.id, failedLoginAttempts: 0, lockedUntil: null, ...(setsRut ? { rut } : {}) },
+          data: {
+            lastOrganizationId: org.id,
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+            ...(setsRut ? rutData(existing.id, rut!) : {}),
+          },
           select: { id: true, email: true, name: true },
         })
       : await tx.user.create({
           data: {
+            id: newId,
             email: emailLower,
             passwordHash: passwordHash!,
             name: data.name,
             phone: data.phone,
-            rut,
+            ...(rut ? rutData(newId, rut) : {}),
             lastOrganizationId: org.id,
           },
           select: { id: true, email: true, name: true },
@@ -188,7 +202,7 @@ export async function POST(req: NextRequest) {
       action: "CREATE",
       entity: "USER",
       entityId: person.id,
-      detail: { email: person.email, role: "USER" },
+      detail: { userId: person.id, email: maskEmail(person.email), role: "USER" },
     });
     return person;
   });

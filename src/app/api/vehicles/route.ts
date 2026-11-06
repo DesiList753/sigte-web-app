@@ -8,11 +8,13 @@ import { recordAudit } from "@/lib/audit";
 import { ownerSelect, withFlatOwner } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
 import { isUuid } from "@/lib/ids";
+import { plateIndexFor, plateWhere, toVehicleJSON, vehicleCreateData } from "@/lib/pii";
+import { looksLikePlate, maskPlate } from "@/lib/masking";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
-  const plate = url.searchParams.get("plate")?.toUpperCase().trim();
+  const plate = url.searchParams.get("plate")?.trim();
   const inside = url.searchParams.get("inside") === "true";
   const blockId = url.searchParams.get("blockId");
   if (blockId && !isUuid(blockId)) return jsonError(400, "Identificador inválido");
@@ -20,16 +22,13 @@ export const GET = withTenant(async (req, { session }) => {
   const where: Prisma.VehicleWhereInput = { organizationId: session.organizationId, archivedAt: null };
   if (session.role === "USER") where.ownerId = session.sub;
 
+  // Fase 5 (D1): la patente cifrada solo admite búsqueda EXACTA por índice ciego.
+  // Se eliminan las búsquedas parciales por patente, correo y RUT.
   if (q) {
-    const upper = q.toUpperCase();
-    where.OR = [
-      { plate: { contains: upper } },
-      { owner: { name: { contains: q, mode: "insensitive" } } },
-      { owner: { email: { contains: q.toLowerCase() } } },
-      { owner: { rut: { contains: q } } },
-    ];
+    const byName = { owner: { name: { contains: q, mode: "insensitive" as const } } };
+    where.OR = looksLikePlate(q) ? [{ plateIndex: plateIndexFor(session.organizationId, q) }, byName] : [byName];
   } else if (plate) {
-    where.plate = { contains: plate };
+    where.plateIndex = plateIndexFor(session.organizationId, plate);
   }
 
   if (inside) where.currentBlockId = { not: null };
@@ -43,11 +42,11 @@ export const GET = withTenant(async (req, { session }) => {
       currentBlock: true,
     },
   });
-  return NextResponse.json({ vehicles: vehicles.map(withFlatOwner) });
+  return NextResponse.json({ vehicles: vehicles.map((v) => toVehicleJSON(withFlatOwner(v), session.role === "GUARD" ? "masked" : "full")) });
 });
 
 const createSchema = z.object({
-  plate: z.string().min(3).max(12),
+  plate: z.string().refine(looksLikePlate, "Patente inválida (4 a 8 letras y números)"),
   make: z.string().optional(),
   model: z.string().optional(),
   color: z.string().optional(),
@@ -71,10 +70,7 @@ export const POST = withTenant(async (req, { session }) => {
     ownerId = member.userId;
   }
 
-  const plate = data.plate.toUpperCase().replace(/\s+/g, "");
-  const existing = await prisma.vehicle.findUnique({
-    where: { organizationId_plate: { organizationId, plate } },
-  });
+  const existing = await prisma.vehicle.findUnique({ where: plateWhere(organizationId, data.plate) });
   if (existing) return jsonError(409, "Patente ya registrada");
 
   const limited = await limitBlock(organizationId, session.plan, "vehicles");
@@ -84,7 +80,7 @@ export const POST = withTenant(async (req, { session }) => {
     const created = await tx.vehicle.create({
       data: {
         organizationId,
-        plate,
+        ...vehicleCreateData(organizationId, data.plate),
         make: data.make,
         model: data.model,
         color: data.color,
@@ -99,9 +95,9 @@ export const POST = withTenant(async (req, { session }) => {
       action: "CREATE",
       entity: "VEHICLE",
       entityId: created.id,
-      detail: { plate },
+      detail: { vehicleId: created.id, plate: maskPlate(data.plate) },
     });
     return created;
   });
-  return NextResponse.json({ vehicle }, { status: 201 });
+  return NextResponse.json({ vehicle: toVehicleJSON(vehicle) }, { status: 201 });
 });

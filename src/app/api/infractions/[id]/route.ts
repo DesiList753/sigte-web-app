@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { recordAudit, sealInfraction } from "@/lib/audit";
+import { maskedPlateOf } from "@/lib/pii";
 
 const patchSchema = z.object({
   status: z.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED", "DISMISSED"]),
@@ -17,7 +18,7 @@ export const PATCH = withTenant<{ id: string }>(
 
     const infraction = await prisma.infraction.findFirst({
       where: { id: params.id, organizationId: session.organizationId },
-      include: { vehicle: { select: { plate: true } } },
+      include: { vehicle: { select: { id: true, plateCipher: true } } },
     });
     if (!infraction) return jsonError(404, "Infracción no encontrada");
 
@@ -48,7 +49,7 @@ export const PATCH = withTenant<{ id: string }>(
           action: "RESOLVE",
           entity: "INFRACTION",
           entityId: infraction.id,
-          detail: { plate: infraction.vehicle.plate, status },
+          detail: { vehicleId: infraction.vehicleId, plate: maskedPlateOf(infraction.vehicle), status },
         });
       }
       return row;

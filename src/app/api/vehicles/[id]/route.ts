@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
+import { maskedPlateOf, toVehicleJSON } from "@/lib/pii";
 
 const updateSchema = z.object({
   make: z.string().optional(),
@@ -30,7 +31,7 @@ export const PATCH = withTenant<{ id: string }>(async (req, { session, params })
     where: { id: vehicle.id },
     data: parsed.data,
   });
-  return NextResponse.json({ vehicle: updated });
+  return NextResponse.json({ vehicle: toVehicleJSON(updated) });
 });
 
 export const DELETE = withTenant<{ id: string }>(async (_req, { session, params }) => {
@@ -46,7 +47,8 @@ export const DELETE = withTenant<{ id: string }>(async (_req, { session, params 
     // Borrado lógico (Fase 2): sus accesos e infracciones son evidencia y no se borran.
     await tx.vehicle.update({
       where: { id: vehicle.id },
-      data: { archivedAt: new Date(), authorized: false, currentBlockId: null },
+      // activePlateIndex = null libera la patente para un vehículo nuevo (Fase 2/5).
+      data: { archivedAt: new Date(), authorized: false, currentBlockId: null, activePlateIndex: null },
     });
     await recordAudit(tx, {
       organizationId: session.organizationId,
@@ -54,7 +56,7 @@ export const DELETE = withTenant<{ id: string }>(async (_req, { session, params 
       action: "DELETE",
       entity: "VEHICLE",
       entityId: vehicle.id,
-      detail: { plate: vehicle.plate },
+      detail: { vehicleId: vehicle.id, plate: maskedPlateOf(vehicle) },
     });
   });
   return NextResponse.json({ ok: true });

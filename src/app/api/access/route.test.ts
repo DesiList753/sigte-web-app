@@ -1,14 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { signQrToken } from "@/lib/qr";
 
-const mockVehicle = {
+const mockVehicle = withCipher({
   id: "99b5202f-f181-4828-8461-3571f0f67f94",
   plate: "AB1234",
   ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
   authorized: true,
   currentBlockId: null,
   organizationId: "1880a14e-add6-4978-8853-156bf346bda4",
-};
+});
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
@@ -38,6 +38,8 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, scopedTo, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
+import { plateWhere } from "@/lib/pii";
 
 async function post(body: Record<string, unknown>, organizationId = ORG_A) {
   const req = await tenantRequest("/api/access", { role: "GUARD", organizationId }, { method: "POST", body });
@@ -139,7 +141,7 @@ describe("POST /api/access", () => {
   it("busca la patente dentro de la organización de la sesión", async () => {
     await post({ plate: "ab 1234", method: "PLATE", direction: "IN" });
     expect(prisma.vehicle.findUnique).toHaveBeenCalledWith({
-      where: { organizationId_plate: { organizationId: ORG_A, plate: "AB1234" } },
+      where: plateWhere(ORG_A, "AB1234"),
     });
   });
 
@@ -214,5 +216,25 @@ describe("POST /api/access", () => {
         }),
       })
     );
+  });
+});
+
+describe("POST /api/access y datos personales (Fase 5)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("la notificación al dueño lleva la patente enmascarada, nunca en claro", async () => {
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(mockVehicle as never);
+    await post({ plate: "AB1234", method: "PLATE", direction: "OUT" });
+    const msg = vi.mocked(prisma.notification.create).mock.calls[0][0].data.message as string;
+    expect(msg).toContain("AB**34");
+    expect(msg).not.toContain("AB1234");
+  });
+
+  it("el acceso queda sellado en la cadena dentro de la misma transacción", async () => {
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(mockVehicle as never);
+    await post({ plate: "AB1234", method: "PLATE", direction: "OUT" });
+    expect(prisma.securityAuditLog.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ eventType: "ACCESS_REGISTERED", payload: expect.objectContaining({ table: "AccessLog", rowDigest: expect.any(String) }) })],
+    });
   });
 });

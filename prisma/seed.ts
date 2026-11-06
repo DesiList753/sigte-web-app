@@ -15,6 +15,8 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { appendChainBatch, sealPayload, type ChainEvent } from "../src/lib/audit-chain";
 import { actorRef } from "../src/lib/audit";
+import { plateWhere, rutData, vehicleCreateData } from "../src/lib/pii";
+import { maskPlate } from "../src/lib/masking";
 
 const prisma = new PrismaClient();
 
@@ -142,16 +144,16 @@ const USM: OrgDef = {
     { email: "pedro@usm.cl", password: "user123", name: "Pedro Fernández Araya", role: "USER", credentialId: "FUN-0002", userType: "STAFF", phone: "+56 9 7111 2002", position: "Docente", department: INFO },
     { email: "jose@usm.cl", password: "user123", name: "José Hidalgo Palacios", role: "USER", credentialId: "FUN-0003", userType: "STAFF", phone: "+56 9 7111 2003", position: "Administrativo", department: "Bienestar Estudiantil" },
     { email: "fernando@usm.cl", password: "user123", name: "Fernando Ortega Campos", role: "USER", credentialId: "FUN-0013", userType: "STAFF", phone: "+56 9 7111 2013", position: "Jefe de Carrera", department: INFO },
-    { email: "user@usm.cl", password: "user123", name: "Juan Pablo González Astudillo", role: "USER", credentialId: "USR-0001", userType: "STUDENT", phone: "+56 9 6222 3001", rut: "20.123.456-7", academicDepartment: INFO, career: "Ingeniería Civil Informática" },
-    { email: "nicolas@usm.cl", password: "user123", name: "Nicolás Sepúlveda Cabello", role: "USER", credentialId: "USR-0004", userType: "STUDENT", phone: "+56 9 6222 3004", rut: "20.234.567-8", academicDepartment: INFO, career: "Ingeniería Civil Telemática" },
-    { email: "ismael@usm.cl", password: "user123", name: "Ismael Galindo Acuña", role: "USER", credentialId: "USR-0005", userType: "STUDENT", phone: "+56 9 6222 3005", rut: "20.345.678-9", academicDepartment: "Depto. de Industrias", career: "Ingeniería Civil Industrial" },
-    { email: "andrea@usm.cl", password: "user123", name: "Andrea López Contreras", role: "USER", credentialId: "USR-0006", userType: "STUDENT", phone: "+56 9 6222 3006", rut: "21.111.222-3", academicDepartment: "Depto. de Química", career: "Ingeniería Civil en Biotecnología" },
-    { email: "diego@usm.cl", password: "user123", name: "Diego Muñoz Reyes", role: "USER", credentialId: "USR-0007", userType: "STUDENT", phone: "+56 9 6222 3007", rut: "21.222.333-4", academicDepartment: INFO, career: "Ingeniería en Ejecución en Informática" },
-    { email: "camila@usm.cl", password: "user123", name: "Camila Torres Vidal", role: "USER", credentialId: "USR-0008", userType: "STUDENT", phone: "+56 9 6222 3008", rut: "21.333.444-5", academicDepartment: "Depto. de Matemática", career: "Ingeniería Civil Matemática" },
-    { email: "rodrigo@usm.cl", password: "user123", name: "Rodrigo Salinas Pino", role: "USER", credentialId: "USR-0009", userType: "STUDENT", phone: "+56 9 6222 3009", rut: "21.444.555-6", academicDepartment: "Depto. de Obras Civiles", career: "Ingeniería Civil" },
-    { email: "valentina@usm.cl", password: "user123", name: "Valentina Rivas Moreno", role: "USER", credentialId: "USR-0010", userType: "STUDENT", phone: "+56 9 6222 3010", rut: "22.555.666-7", academicDepartment: "Depto. de Electrónica", career: "Ingeniería Civil Electrónica" },
-    { email: "matias@usm.cl", password: "user123", name: "Matías Pérez Fuentes", role: "USER", credentialId: "USR-0011", userType: "STUDENT", phone: "+56 9 6222 3011", rut: "22.666.777-8", academicDepartment: INFO, career: "Ingeniería Civil Informática" },
-    { email: "barbara@usm.cl", password: "user123", name: "Bárbara Castro Herrera", role: "USER", credentialId: "USR-0012", userType: "STUDENT", phone: "+56 9 6222 3012", rut: "22.777.888-9", academicDepartment: "Depto. de Mecánica", career: "Ingeniería Civil Mecánica" },
+    { email: "user@usm.cl", password: "user123", name: "Juan Pablo González Astudillo", role: "USER", credentialId: "USR-0001", userType: "STUDENT", phone: "+56 9 6222 3001", rut: "20.123.456-5", academicDepartment: INFO, career: "Ingeniería Civil Informática" },
+    { email: "nicolas@usm.cl", password: "user123", name: "Nicolás Sepúlveda Cabello", role: "USER", credentialId: "USR-0004", userType: "STUDENT", phone: "+56 9 6222 3004", rut: "20.234.567-0", academicDepartment: INFO, career: "Ingeniería Civil Telemática" },
+    { email: "ismael@usm.cl", password: "user123", name: "Ismael Galindo Acuña", role: "USER", credentialId: "USR-0005", userType: "STUDENT", phone: "+56 9 6222 3005", rut: "20.345.678-6", academicDepartment: "Depto. de Industrias", career: "Ingeniería Civil Industrial" },
+    { email: "andrea@usm.cl", password: "user123", name: "Andrea López Contreras", role: "USER", credentialId: "USR-0006", userType: "STUDENT", phone: "+56 9 6222 3006", rut: "21.111.222-0", academicDepartment: "Depto. de Química", career: "Ingeniería Civil en Biotecnología" },
+    { email: "diego@usm.cl", password: "user123", name: "Diego Muñoz Reyes", role: "USER", credentialId: "USR-0007", userType: "STUDENT", phone: "+56 9 6222 3007", rut: "21.222.333-6", academicDepartment: INFO, career: "Ingeniería en Ejecución en Informática" },
+    { email: "camila@usm.cl", password: "user123", name: "Camila Torres Vidal", role: "USER", credentialId: "USR-0008", userType: "STUDENT", phone: "+56 9 6222 3008", rut: "21.333.444-1", academicDepartment: "Depto. de Matemática", career: "Ingeniería Civil Matemática" },
+    { email: "rodrigo@usm.cl", password: "user123", name: "Rodrigo Salinas Pino", role: "USER", credentialId: "USR-0009", userType: "STUDENT", phone: "+56 9 6222 3009", rut: "21.444.555-7", academicDepartment: "Depto. de Obras Civiles", career: "Ingeniería Civil" },
+    { email: "valentina@usm.cl", password: "user123", name: "Valentina Rivas Moreno", role: "USER", credentialId: "USR-0010", userType: "STUDENT", phone: "+56 9 6222 3010", rut: "22.555.666-0", academicDepartment: "Depto. de Electrónica", career: "Ingeniería Civil Electrónica" },
+    { email: "matias@usm.cl", password: "user123", name: "Matías Pérez Fuentes", role: "USER", credentialId: "USR-0011", userType: "STUDENT", phone: "+56 9 6222 3011", rut: "22.666.777-6", academicDepartment: INFO, career: "Ingeniería Civil Informática" },
+    { email: "barbara@usm.cl", password: "user123", name: "Bárbara Castro Herrera", role: "USER", credentialId: "USR-0012", userType: "STUDENT", phone: "+56 9 6222 3012", rut: "22.777.888-1", academicDepartment: "Depto. de Mecánica", career: "Ingeniería Civil Mecánica" },
   ],
   vehicles: [
     { plate: "AABB12", make: "Toyota", model: "Yaris", color: "Rojo", owner: "user@usm.cl", authorized: true, block: "Estacionamiento 3" },
@@ -279,7 +281,7 @@ async function hash(password: string) {
 }
 
 function person(u: UserDef) {
-  return { name: u.name, phone: u.phone ?? null, rut: u.rut ?? null };
+  return { name: u.name, phone: u.phone ?? null };
 }
 
 function membershipOf(u: UserDef) {
@@ -351,10 +353,13 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
   const userIds: Record<string, string> = {};
   for (const u of def.users) {
     const data = { ...person(u), passwordHash: await hash(u.password) };
+    // Fase 5: el RUT se guarda cifrado con su índice ciego (la AAD usa el id).
+    const id = (await prisma.user.findUnique({ where: { email: u.email }, select: { id: true } }))?.id ?? randomUUID();
+    const rut = u.rut ? rutData(id, u.rut) : { rutCipher: null, rutIndex: null };
     const user = await prisma.user.upsert({
       where: { email: u.email },
-      update: data,
-      create: { email: u.email, ...data, lastOrganizationId: org.id },
+      update: { ...data, ...rut },
+      create: { id, email: u.email, ...data, ...rut, lastOrganizationId: org.id },
     });
     const membership = membershipOf(u);
     await prisma.membership.upsert({
@@ -376,10 +381,11 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
       authorized: v.authorized,
       currentBlockId: blockId,
     };
+    // Fase 5: la patente se guarda cifrada con su índice ciego.
     const vehicle = await prisma.vehicle.upsert({
-      where: { organizationId_plate: { organizationId: org.id, plate: v.plate } },
+      where: plateWhere(org.id, v.plate),
       update: data,
-      create: { organizationId: org.id, plate: v.plate, ...data },
+      create: { organizationId: org.id, ...vehicleCreateData(org.id, v.plate), ...data },
     });
     vehicles.push({ id: vehicle.id, plate: v.plate, ownerId: vehicle.ownerId, blockId, authorized: v.authorized });
   }
@@ -496,7 +502,8 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
       userId: userIds[n.email],
       kind: n.kind ?? "SYSTEM",
       title: n.title,
-      message: n.message,
+      // Fase 5: ninguna notificación guarda la patente en claro.
+      message: n.message.replace(/\b[A-Z]{2,4}\d{2,4}\b/g, (w) => maskPlate(w)),
       read: n.read,
       createdAt: ago(...n.at),
     })),

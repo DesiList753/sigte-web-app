@@ -5,6 +5,7 @@ import { jsonError, planError, withTenant } from "@/lib/api";
 import { featureBlock } from "@/lib/plan";
 import { memberByCredential, ownerSelect, withFlatOwner } from "@/lib/members";
 import { verifyQrToken } from "@/lib/qr";
+import { plateWhere, toVehicleJSON } from "@/lib/pii";
 
 function includeFor(organizationId: string) {
   return {
@@ -16,7 +17,7 @@ function includeFor(organizationId: string) {
 export const GET = withTenant(
   async (req, { session }) => {
     const url = new URL(req.url);
-    const plate = url.searchParams.get("plate")?.toUpperCase().replace(/\s+/g, "");
+    const plate = url.searchParams.get("plate")?.trim();
     const qr = url.searchParams.get("qr");
     const uid = url.searchParams.get("uid");
     const organizationId = session.organizationId;
@@ -25,7 +26,7 @@ export const GET = withTenant(
     let vehicle = null;
     if (plate) {
       vehicle = await prisma.vehicle.findUnique({
-        where: { organizationId_plate: { organizationId, plate } },
+        where: plateWhere(organizationId, plate),
         include,
       });
     } else if (qr) {
@@ -58,7 +59,10 @@ export const GET = withTenant(
       ? await prisma.infraction.count({ where: { vehicleId: vehicle.id, status: "OPEN" } })
       : 0;
 
-    return NextResponse.json({ vehicle: withFlatOwner(vehicle), openInfractions });
+    return NextResponse.json({
+      vehicle: toVehicleJSON(withFlatOwner(vehicle), session.role === "GUARD" ? "masked" : "full"),
+      openInfractions,
+    });
   },
   { roles: ["GUARD", "ADMIN"] }
 );

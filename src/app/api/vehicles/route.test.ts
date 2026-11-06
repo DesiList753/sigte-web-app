@@ -20,6 +20,8 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyMemberOf, params, scopedTo, tenantRequest } from "@/test/tenant";
+import { withCipher } from "@/test/fixtures";
+import { plateWhere } from "@/lib/pii";
 
 async function post(role: "USER" | "ADMIN", body: Record<string, unknown>, sub?: string) {
   const req = await tenantRequest("/api/vehicles", { role, sub }, { method: "POST", body });
@@ -49,7 +51,7 @@ describe("POST /api/vehicles", () => {
     const res = await post("USER", { plate: "ab 1234" }, "ba513e5d-1619-4430-8d09-0b44b34598d5");
     expect(res.status).toBe(201);
     expect(prisma.vehicle.findUnique).toHaveBeenCalledWith({
-      where: { organizationId_plate: { organizationId: ORG_A, plate: "AB1234" } },
+      where: plateWhere(ORG_A, "AB1234"),
     });
     expect(prisma.vehicle.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ organizationId: ORG_A, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" }) })
