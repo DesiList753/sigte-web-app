@@ -1,65 +1,71 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { randomUUID } from "crypto";
+import { SignJWT, errors, jwtVerify } from "jose";
 import { key } from "./keys";
+import { isUuid } from "./ids";
 
 /**
- * QR de acceso firmado.
+ * QR de acceso efímero y de un solo uso (RT-01 / RQ-05, Fase 6).
  *
- * Formato del token: `sigte:v1:<vehicleId>:<issuedAt>:<sig>`
- *   - issuedAt: epoch ms en que se emitió.
- *   - sig: HMAC-SHA256 (hex) de `sigte:v1:<vehicleId>:<issuedAt>` con el secreto.
+ * JWT HS256 firmado con QR_SECRET:
+ *   header { alg: "HS256", typ: "sigte-qr+jwt" }
+ *   claims { sub: vehicleId, org, uid (quién lo emitió), jti, iat, exp = iat + 300, iss, aud: "sigte.qr" }
  *
- * La firma evita que un QR sea falsificado y la marca de tiempo permite
- * expirarlo. El secreto es QR_SECRET, obligatorio en producción y sin
- * respaldo en JWT_SECRET (una cadena vacía cuenta como ausente).
+ * - La verificación restringe el algoritmo a HS256 (rechaza alg: none) y valida
+ *   typ, iss y aud, así un token de sesión no sirve como QR ni al revés.
+ * - `jti` se consume en UsedNonce en la MISMA transacción que registra el
+ *   acceso; la consulta previa del guardia solo verifica, sin consumir.
  */
+export const QR_TTL_MS = 5 * 60_000;
+const TYP = "sigte-qr+jwt";
+const AUDIENCE = "sigte.qr";
+const ISSUER = process.env.JWT_ISSUER ?? "sigte.local";
 
-const QR_TTL_MS = 5 * 60_000; // 5 minutos
+export type QrClaims = { vehicleId: string; organizationId: string; issuedBy: string; jti: string; expiresAt: Date };
 
-function sign(vehicleId: string, issuedAt: number): string {
-  return createHmac("sha256", key("QR_SECRET"))
-    .update(`sigte:v1:${vehicleId}:${issuedAt}`)
-    .digest("hex");
-}
-
-/** Genera un token firmado para un vehículo. */
-export function signQrToken(vehicleId: string, issuedAt: number = Date.now()): string {
-  const sig = sign(vehicleId, issuedAt);
-  return `sigte:v1:${vehicleId}:${issuedAt}:${sig}`;
+export async function signQrToken(v: { vehicleId: string; organizationId: string; issuedBy: string }, now = Date.now()) {
+  const jti = randomUUID();
+  const iat = Math.floor(now / 1000);
+  const exp = iat + QR_TTL_MS / 1000;
+  const token = await new SignJWT({ org: v.organizationId, uid: v.issuedBy })
+    .setProtectedHeader({ alg: "HS256", typ: TYP })
+    .setSubject(v.vehicleId)
+    .setJti(jti)
+    .setIssuedAt(iat)
+    .setExpirationTime(exp)
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
+    .sign(key("QR_SECRET"));
+  return { token, jti, expiresAt: new Date(exp * 1000) };
 }
 
 export type QrVerifyResult =
-  | { ok: true; vehicleId: string; issuedAt: number }
-  | { ok: false; error: "invalido" | "expirado" };
+  | ({ ok: true } & QrClaims)
+  | { ok: false; error: "invalido" | "expirado" | "otra_org" };
 
-/**
- * Verifica firma y vigencia de un token QR.
- * Devuelve el vehicleId si es válido, o un error tipado.
- */
-export function verifyQrToken(token: string): QrVerifyResult {
-  const parts = token.split(":");
-  // sigte : v1 : vehicleId : issuedAt : sig
-  if (parts.length !== 5 || parts[0] !== "sigte" || parts[1] !== "v1") {
+export async function verifyQrToken(token: string, organizationId: string): Promise<QrVerifyResult> {
+  if (token.length > 1024) return { ok: false, error: "invalido" };
+  try {
+    const { payload, protectedHeader } = await jwtVerify(token, key("QR_SECRET"), {
+      algorithms: ["HS256"],
+      audience: AUDIENCE,
+      issuer: ISSUER,
+      typ: TYP,
+      clockTolerance: 5,
+      requiredClaims: ["sub", "jti", "exp", "iat"],
+    });
+    if (protectedHeader.typ !== TYP) return { ok: false, error: "invalido" };
+    if (!isUuid(payload.sub) || !isUuid(payload.jti)) return { ok: false, error: "invalido" };
+    if (payload.org !== organizationId) return { ok: false, error: "otra_org" };
+    return {
+      ok: true,
+      vehicleId: payload.sub!,
+      organizationId: payload.org as string,
+      issuedBy: (payload.uid as string) ?? "",
+      jti: payload.jti!,
+      expiresAt: new Date(payload.exp! * 1000),
+    };
+  } catch (err) {
+    if (err instanceof errors.JWTExpired) return { ok: false, error: "expirado" };
     return { ok: false, error: "invalido" };
   }
-  const vehicleId = parts[2];
-  const issuedAt = parseInt(parts[3] ?? "", 10);
-  const sig = parts[4];
-  if (!vehicleId || !Number.isFinite(issuedAt) || !sig) {
-    return { ok: false, error: "invalido" };
-  }
-
-  const expected = sign(vehicleId, issuedAt);
-  const a = Buffer.from(sig, "hex");
-  const b = Buffer.from(expected, "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return { ok: false, error: "invalido" };
-  }
-
-  if (Date.now() - issuedAt > QR_TTL_MS) {
-    return { ok: false, error: "expirado" };
-  }
-
-  return { ok: true, vehicleId, issuedAt };
 }
-
-export { QR_TTL_MS };

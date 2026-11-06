@@ -8,6 +8,7 @@ import { jsonError, parseJson } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { SIGNUP_PLAN, createOrganization, slugSchema } from "@/lib/organizations";
 import { maskEmail } from "@/lib/masking";
+import { isUniqueViolation } from "@/lib/db-errors";
 
 const schema = z.object({
   organizationName: z.string().trim().min(2, "Escribe el nombre de la organización").max(120),
@@ -17,10 +18,6 @@ const schema = z.object({
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
   website: z.string().optional(),
 });
-
-function isUniqueViolation(err: unknown) {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
-}
 
 export async function POST(req: NextRequest) {
   const parsed = await parseJson(req, schema);

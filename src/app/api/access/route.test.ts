@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { Prisma } from "@prisma/client";
 import { signQrToken } from "@/lib/qr";
 
 const mockVehicle = withCipher({
@@ -30,7 +31,10 @@ vi.mock("@/lib/prisma", async () => {
     parkingBlock: { findFirst: vi.fn() },
     parkingEvent: { findFirst: vi.fn().mockResolvedValue(null) },
     organization: { findUnique: vi.fn().mockResolvedValue({ defaultBlockId: null }) },
-    notification: { create: vi.fn().mockResolvedValue({}) },
+    notification: { create: vi.fn().mockResolvedValue({}), createMany: vi.fn() },
+    usedNonce: { create: vi.fn().mockResolvedValue({}) },
+    securityEvent: { create: vi.fn(async ({ data }) => ({ id: "7d1f3a2b-4c5e-4f6a-8b7c-9d0e1f2a3b4c", ...data })), count: vi.fn().mockResolvedValue(1) },
+    membership: { findMany: vi.fn().mockResolvedValue([]) },
   }),
   };
 });
@@ -73,50 +77,78 @@ describe("GET /api/access", () => {
   });
 });
 
-describe("POST /api/access con QR", () => {
+const qrFor = async (organizationId = ORG_A, at?: number) =>
+  (await signQrToken({ vehicleId: mockVehicle.id, organizationId, issuedBy: mockVehicle.ownerId }, at)).token;
+
+describe("POST /api/access con QR (Fase 6, RQ-05)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.vehicle.findFirst).mockImplementation(onlyInOrg(ORG_A, mockVehicle));
+    vi.mocked(prisma.usedNonce.create).mockResolvedValue({} as never);
   });
 
-  it("acepta un QR firmado y vigente", async () => {
-    const res = await post({ qrToken: signQrToken(mockVehicle.id), method: "QR", direction: "IN" });
+  it("acepta un QR firmado y vigente y consume su jti en la misma transacción", async () => {
+    const res = await post({ qrToken: await qrFor(), method: "QR", direction: "IN" });
     expect(res.status).toBe(201);
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: mockVehicle.id, organizationId: ORG_A, archivedAt: null } });
+    expect(prisma.usedNonce.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ organizationId: ORG_A, vehicleId: mockVehicle.id, jti: expect.any(String) }),
+    });
   });
 
-  it("rechaza un QR con firma manipulada (regresión del bug de verificación)", async () => {
-    const qr = signQrToken(mockVehicle.id);
-    const lastChar = qr.slice(-1);
-    const tampered = qr.slice(0, -1) + (lastChar === "f" ? "0" : "f");
+  it("un QR ya consumido responde 409 QR_REPLAY y no registra el acceso", async () => {
+    vi.mocked(prisma.usedNonce.create).mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "6" })
+    );
+    const res = await post({ qrToken: await qrFor(), method: "QR", direction: "IN" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("QR_REPLAY");
+    expect(prisma.accessLog.create).not.toHaveBeenCalled();
+    expect(prisma.securityEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: "QR_REPLAY", severity: "HIGH" }) });
+  });
+
+  it("con QR exige el token y rechaza un vehicleId suelto (defecto 2)", async () => {
+    const res = await post({ vehicleId: mockVehicle.id, method: "QR", direction: "IN" });
+    expect(res.status).toBe(400);
+    expect(prisma.accessLog.create).not.toHaveBeenCalled();
+  });
+
+  it("rechaza un QR con firma manipulada con 422 (no 401: la PWA lo tomaría como sesión vencida)", async () => {
+    const qr = await qrFor();
+    const tampered = qr.slice(0, -2) + (qr.endsWith("A") ? "BB" : "AA");
     const res = await post({ qrToken: tampered, method: "QR", direction: "IN" });
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toMatch(/inv[aá]lido/i);
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("QR_INVALID");
   });
 
-  it("rechaza un QR expirado", async () => {
-    const res = await post({ qrToken: signQrToken(mockVehicle.id, Date.now() - 6 * 60_000), method: "QR", direction: "IN" });
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toMatch(/expirado/i);
+  it("rechaza un QR expirado con 422 QR_EXPIRED", async () => {
+    const res = await post({ qrToken: await qrFor(ORG_A, Date.now() - 6 * 60_000), method: "QR", direction: "IN" });
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("QR_EXPIRED");
   });
 
   it("no acepta QR si el plan no incluye QR", async () => {
     const req = await tenantRequest(
       "/api/access",
       { role: "GUARD", plan: { name: "Sin QR", features: [] } },
-      { method: "POST", body: { qrToken: signQrToken(mockVehicle.id), method: "QR", direction: "IN" } }
+      { method: "POST", body: { qrToken: await qrFor(), method: "QR", direction: "IN" } }
     );
     const res = await POST(req, params({}));
     expect(res.status).toBe(403);
     expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
   });
 
-  it("no registra el QR válido de un vehículo de otra organización", async () => {
-    const res = await post({ qrToken: signQrToken(mockVehicle.id), method: "QR", direction: "IN" }, ORG_B);
-    expect(res.status).toBe(404);
+  it("no registra el QR de otra organización", async () => {
+    const res = await post({ qrToken: await qrFor(), method: "QR", direction: "IN" }, ORG_B);
+    expect(res.status).toBe(422);
     expect(prisma.accessLog.create).not.toHaveBeenCalled();
+  });
+
+  it("MANUAL exige motivo solo al ingresar (D9)", async () => {
+    vi.mocked(prisma.vehicle.findFirst).mockResolvedValue(mockVehicle as never);
+    expect((await post({ vehicleId: mockVehicle.id, method: "MANUAL", direction: "IN" })).status).toBe(400);
+    expect((await post({ vehicleId: mockVehicle.id, method: "MANUAL", direction: "OUT" })).status).toBe(201);
+    expect((await post({ vehicleId: mockVehicle.id, method: "MANUAL", direction: "IN", note: "Barrera averiada" })).status).toBe(201);
   });
 });
 

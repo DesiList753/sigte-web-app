@@ -460,3 +460,17 @@ model SecurityEvent {
   @@index([type, createdAt])
   @@index([createdAt])
 }
+
+// Nonces de QR consumidos (Fase 6, RT-01 / RQ-05). El único sobre jti hace que
+// dos registros concurrentes con el mismo QR no puedan confirmarse ambos.
+model UsedNonce {
+  id             String   @id @default(uuid()) @db.Uuid
+  jti            String   @unique @db.Uuid
+  organizationId String   @db.Uuid
+  vehicleId      String   @db.Uuid
+  guardRef       String
+  expiresAt      DateTime
+  consumedAt     DateTime @default(now())
+
+  @@index([expiresAt])
+}

@@ -7,6 +7,7 @@ vi.mock("@/lib/prisma", async () => {
   const { mockPrismaWithAudit } = await import("@/test/prisma");
   return {
     prisma: mockPrismaWithAudit({
+      usedNonce: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() },
     vehicle: { findUnique: vi.fn(), findFirst: vi.fn() },
     membership: { findUnique: vi.fn() },
     infraction: { count: vi.fn().mockResolvedValue(0) },
@@ -37,13 +38,21 @@ describe("GET /api/access/lookup", () => {
     );
   });
 
-  it("no devuelve el vehículo de otra organización al escanear su QR", async () => {
+  it("no devuelve el vehículo de otra organización al escanear su QR (el token lleva la organización)", async () => {
     vi.mocked(prisma.vehicle.findFirst).mockImplementation(onlyInOrg(ORG_B, vehicleB));
-    const res = await lookup(`qr=${encodeURIComponent(signQrToken(vehicleB.id))}`);
-    expect((await res.json()).vehicle).toBeNull();
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: vehicleB.id, organizationId: ORG_A, archivedAt: null } })
-    );
+    const { token } = await signQrToken({ vehicleId: vehicleB.id, organizationId: ORG_B, issuedBy: vehicleB.ownerId });
+    const body = await (await lookup(`qr=${encodeURIComponent(token)}`)).json();
+    expect(body.vehicle).toBeNull();
+    expect(body.qrError).toBe("invalido");
+    expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("informa un QR ya usado sin consumirlo (la consulta no escribe)", async () => {
+    vi.mocked(prisma.usedNonce.findUnique).mockResolvedValueOnce({ id: "x" } as never);
+    const { token } = await signQrToken({ vehicleId: vehicleB.id, organizationId: ORG_A, issuedBy: vehicleB.ownerId });
+    const body = await (await lookup(`qr=${encodeURIComponent(token)}`)).json();
+    expect(body.qrError).toBe("usado");
+    expect(prisma.usedNonce.create).not.toHaveBeenCalled();
   });
 
   it("no busca por QR si el plan no incluye QR", async () => {

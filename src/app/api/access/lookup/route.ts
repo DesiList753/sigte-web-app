@@ -32,10 +32,13 @@ export const GET = withTenant(
     } else if (qr) {
       const blocked = featureBlock(session.plan, "QR");
       if (blocked) return planError(blocked);
-      const vResult = verifyQrToken(qr);
+      const vResult = await verifyQrToken(qr, organizationId);
       if (!vResult.ok) {
-        return NextResponse.json({ vehicle: null, qrError: vResult.error });
+        return NextResponse.json({ vehicle: null, qrError: vResult.error === "expirado" ? "expirado" : "invalido" });
       }
+      // Solo consulta: el consumo del jti ocurre al registrar el acceso (Fase 6).
+      const used = await prisma.usedNonce.findUnique({ where: { jti: vResult.jti }, select: { id: true } });
+      if (used) return NextResponse.json({ vehicle: null, qrError: "usado" });
       vehicle = await prisma.vehicle.findFirst({
         where: { id: vResult.vehicleId, organizationId, archivedAt: null },
         include,

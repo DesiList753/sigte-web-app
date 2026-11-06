@@ -29,13 +29,16 @@ type Block = {
   isDefault: boolean;
 };
 type Totals = { inside: number; capacity: number; free: number; defaultBlockId: string | null };
-type LookupResponse = { vehicle: Vehicle | null; openInfractions?: number; qrError?: "invalido" | "expirado" };
+type LookupResponse = { vehicle: Vehicle | null; openInfractions?: number; qrError?: "invalido" | "expirado" | "usado" };
 
 export default function GuardAccess() {
   const qrEnabled = useFeature("QR");
   const [mode, setMode] = useState<"plate" | "qr" | "uid">("plate");
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<LookupResponse | null>(null);
+  // Valor con el que se identificó el vehículo: el registro vuelve a enviarlo
+  // (patente, token QR o credencial) para que el servidor lo valide de nuevo.
+  const [identifiedBy, setIdentifiedBy] = useState<{ mode: typeof mode; value: string } | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<string>(""); // "" = usar default
@@ -59,8 +62,10 @@ export default function GuardAccess() {
       `/api/access/lookup?${mode}=${encodeURIComponent(v)}`
     ).then((r) => r.json());
     setResult(r);
+    setIdentifiedBy(r.vehicle ? { mode, value: v } : null);
     if (r.qrError === "expirado") toast.error("QR expirado (válido por 5 minutos)");
     else if (r.qrError === "invalido") toast.error("QR inválido o falsificado");
+    else if (r.qrError === "usado") toast.error("Este QR ya fue utilizado. Pide al conductor que genere uno nuevo.");
     else if (!r.vehicle) toast.error("Vehículo no encontrado en el sistema");
   }
 
@@ -71,15 +76,20 @@ export default function GuardAccess() {
   }
 
   async function register(direction: "IN" | "OUT") {
-    if (!result?.vehicle) return;
+    if (!result?.vehicle || !identifiedBy) return;
     setBusy(true);
     try {
+      const credential =
+        identifiedBy.mode === "plate"
+          ? { method: "PLATE", plate: identifiedBy.value }
+          : identifiedBy.mode === "qr"
+          ? { method: "QR", qrToken: identifiedBy.value }
+          : { method: "CARD", credentialId: identifiedBy.value };
       const r = await fetch("/api/access", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          vehicleId: result.vehicle.id,
-          method: mode === "plate" ? "PLATE" : mode === "qr" ? "QR" : "CARD",
+          ...credential,
           direction,
           blockId: direction === "IN" ? selectedBlock || undefined : undefined,
         }),
@@ -87,6 +97,11 @@ export default function GuardAccess() {
       const data = await r.json();
       if (!r.ok) {
         toast.error(data.error ?? "Error al registrar");
+        // Un QR consumido o vencido no se puede reintentar: hay que identificar de nuevo.
+        if (data.code === "QR_REPLAY" || data.code === "QR_EXPIRED" || data.code === "QR_INVALID") {
+          setResult(null);
+          setIdentifiedBy(null);
+        }
       } else {
         if (data.warning) toast.warning(data.warning);
         toast.success(direction === "IN" ? "Ingreso registrado" : "Salida registrada");
@@ -177,7 +192,7 @@ export default function GuardAccess() {
                 mode === "plate"
                   ? "AABB12"
                   : mode === "qr"
-                  ? "sigte:v1:..."
+                  ? "Escanea el código QR"
                   : "USR-2026-123"
               }
               value={query}

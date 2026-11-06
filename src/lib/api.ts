@@ -37,7 +37,8 @@ export function withTenant<T = Record<string, never>>(
       if (token) await denied(req, "TENANT_DENIED", token, "SESSION_REVOKED");
       return jsonError(401, "No autenticado");
     }
-    const session = asTenant(actor);
+    const tenant = asTenant(actor);
+    const session = tenant && { ...tenant, sid: token?.sid };
     if (!session) {
       await denied(req, "TENANT_DENIED", token!, "NOT_A_TENANT");
       return jsonError(403, "Acceso denegado");

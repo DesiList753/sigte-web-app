@@ -26,6 +26,8 @@ export type TenantSession = {
   organizationId: string;
   organization: OrganizationBrand;
   plan: PlanInfo;
+  /** Identificador de sesión del JWT (Fase 8), para referencias y cuotas. */
+  sid?: string;
 };
 
 export async function hashPassword(password: string) {

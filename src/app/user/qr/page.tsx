@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card, Plate } from "@/components/ui-system";
 import { I } from "@/components/Icon";
 
@@ -26,26 +26,33 @@ export default function UserQR() {
       });
   }, []);
 
+  const generate = useCallback(async () => {
+    if (!selected) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/qr?vehicleId=${selected}`);
+      const r = await res.json();
+      setQr(res.ok ? r : null);
+    } finally {
+      setLoading(false);
+    }
+  }, [selected]);
+
+  // Cada QR sirve una sola vez y vence a los 5 minutos (Fase 6): al vencer se
+  // genera uno nuevo automáticamente mientras la pantalla siga abierta.
   useEffect(() => {
     if (!qr) return;
     const t = setInterval(() => {
       const left = Math.max(0, Math.round((qr.expiresAt - Date.now()) / 1000));
       setSecondsLeft(left);
-      if (left <= 0) setQr(null);
+      if (left <= 0) {
+        clearInterval(t);
+        if (document.visibilityState === "visible") void generate();
+        else setQr(null);
+      }
     }, 500);
     return () => clearInterval(t);
-  }, [qr]);
-
-  async function generate() {
-    if (!selected) return;
-    setLoading(true);
-    try {
-      const r = await fetch(`/api/qr?vehicleId=${selected}`).then((r) => r.json());
-      setQr(r);
-    } finally {
-      setLoading(false);
-    }
-  }
+  }, [qr, generate]);
 
   const pct = qr ? Math.round((secondsLeft / (TTL_MS / 1000)) * 100) : 0;
 
@@ -139,8 +146,8 @@ export default function UserQR() {
                     {copied ? "Token copiado" : "Copiar token"}
                   </button>
                   <span className="field-hint" style={{ textAlign: "center" }}>
-                    El guardia puede escanear este QR con la cámara, o puedes
-                    copiar el token y dictárselo si no hay cámara disponible.
+                    Cada código sirve para un solo ingreso o salida y se renueva solo al
+                    vencer. Si la caseta no tiene cámara, identifícate con tu patente o credencial.
                   </span>
                 </div>
               </div>

@@ -20,9 +20,11 @@ export const GET = withTenant(async (req, { session }) => {
   if (session.role === "USER" && vehicle.ownerId !== session.sub)
     return jsonError(403, "No es tu vehículo");
 
-  const issuedAt = Date.now();
-  const expiresAt = issuedAt + 5 * 60_000;
-  const token = signQrToken(vehicle.id, issuedAt);
+  const { token, expiresAt } = await signQrToken({
+    vehicleId: vehicle.id,
+    organizationId: session.organizationId,
+    issuedBy: session.sub,
+  });
   const dataUrl = await QRCode.toDataURL(token, {
     margin: 1,
     width: 360,
@@ -34,7 +36,6 @@ export const GET = withTenant(async (req, { session }) => {
     dataUrl,
     // Fase 6: la respuesta no lleva la patente en claro.
     vehicle: { id: vehicle.id, plate: maskedPlateOf(vehicle) },
-    issuedAt,
-    expiresAt,
+    expiresAt: expiresAt.getTime(),
   });
 }, { feature: "QR" });
