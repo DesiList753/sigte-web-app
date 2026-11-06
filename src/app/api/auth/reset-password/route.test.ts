@@ -2,8 +2,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { hashResetToken } from "@/lib/passwordReset";
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     passwordResetToken: {
       findUnique: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
@@ -12,8 +14,9 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn().mockResolvedValue({}),
     },
     $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { POST } from "./route";

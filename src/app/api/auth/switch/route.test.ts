@@ -6,12 +6,15 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     membership: { findUnique: vi.fn() },
     user: { update: vi.fn().mockResolvedValue({}) },
-  },
-}));
+  }),
+  };
+});
 
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";

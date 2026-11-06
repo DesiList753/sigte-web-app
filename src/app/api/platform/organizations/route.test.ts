@@ -76,12 +76,8 @@ describe("POST /api/platform/organizations", () => {
     expect(prisma.user.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ email: "ana@clinica.cl", memberships: { create: { organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", role: "ADMIN" } } }),
     });
-    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", action: "CREATE", entity: "ORGANIZATION", actorId: "63a9f0ea-7bb9-4050-896b-649e85481845" }),
-        expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", action: "CREATE", entity: "USER", entityId: "530d8815-6f1d-4ce6-8e33-f2802479cb6c" }),
-      ],
-    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", action: "CREATE", entity: "ORGANIZATION", actorId: "63a9f0ea-7bb9-4050-896b-649e85481845" }) });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", action: "CREATE", entity: "USER", entityId: "530d8815-6f1d-4ce6-8e33-f2802479cb6c" }) });
   });
 
   it("rechaza un slug repetido", async () => {

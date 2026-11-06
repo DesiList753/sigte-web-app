@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { organizationSettingsSchema } from "@/lib/organization-schema";
 
 const SELECT = {
@@ -49,15 +49,13 @@ export const PATCH = withTenant(
         data,
         select: SELECT,
       });
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId: session.organizationId,
-          actor: session,
-          action: "UPDATE",
-          entity: "ORGANIZATION",
-          entityId: session.organizationId,
-          detail: { fields: changed },
-        }),
+      await recordAudit(tx, {
+        organizationId: session.organizationId,
+        actor: session,
+        action: "UPDATE",
+        entity: "ORGANIZATION",
+        entityId: session.organizationId,
+        detail: { fields: changed },
       });
       return updated;
     });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { EVENT_BLOCKS_INCLUDE, eventBlocksView, eventPhase, resolveAudienceUserIds } from "@/lib/events";
 
 const updateEventSchema = z.object({
@@ -145,19 +145,17 @@ export const PATCH = withTenant<{ id: string }>(
           ? "RESOLVE"
           : "UPDATE";
 
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: auditAction,
-          entity: "EVENT",
-          entityId: ev.id,
-          detail: {
-            title: ev.title,
-            status: ev.status,
-            ...(notifiedCount > 0 ? { notified: notifiedCount } : {}),
-          },
-        }),
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: auditAction,
+        entity: "EVENT",
+        entityId: ev.id,
+        detail: {
+          title: ev.title,
+          status: ev.status,
+          ...(notifiedCount > 0 ? { notified: notifiedCount } : {}),
+        },
       });
 
       return { ev, notifiedCount };
@@ -183,19 +181,17 @@ export const DELETE = withTenant<{ id: string }>(
     });
     if (!target) return jsonError(404, "Evento no encontrado");
 
-    await prisma.$transaction([
-      prisma.parkingEvent.delete({ where: { id: target.id } }),
-      prisma.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: "DELETE",
-          entity: "EVENT",
-          entityId: target.id,
-          detail: { title: target.title, kind: target.kind },
-        }),
-      }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await tx.parkingEvent.delete({ where: { id: target.id } });
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: "DELETE",
+        entity: "EVENT",
+        entityId: target.id,
+        detail: { title: target.title, kind: target.kind },
+      });
+    });
 
     return NextResponse.json({ ok: true });
   },

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { planPatchSchema } from "@/lib/plan-schema";
 
 export const PATCH = withPlatform<{ id: string }>(async (req, { session, params }) => {
@@ -21,15 +21,13 @@ export const PATCH = withPlatform<{ id: string }>(async (req, { session, params 
   const plan = await prisma.$transaction(async (tx) => {
     const updated = await tx.plan.update({ where: { id: current.id }, data });
     if (changed.length) {
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId: null,
-          actor: session,
-          action: "UPDATE",
-          entity: "PLAN",
-          entityId: current.id,
-          detail: { name: updated.name, fields: changed },
-        }),
+      await recordAudit(tx, {
+        organizationId: null,
+        actor: session,
+        action: "UPDATE",
+        entity: "PLAN",
+        entityId: current.id,
+        detail: { name: updated.name, fields: changed },
       });
     }
     return updated;

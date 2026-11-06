@@ -4,7 +4,7 @@ import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { createOrganization, slugSchema } from "@/lib/organizations";
 import { usageByOrganization } from "@/lib/usage";
 
@@ -65,25 +65,21 @@ export const POST = withPlatform(async (req, { session }) => {
       planId: plan.id,
       admin: { name: data.admin.name, email, passwordHash },
     });
-    await tx.auditLog.createMany({
-      data: [
-        auditData({
-          organizationId: created.organization.id,
-          actor: session,
-          action: "CREATE",
-          entity: "ORGANIZATION",
-          entityId: created.organization.id,
-          detail: { slug: data.slug, plan: plan.code },
-        }),
-        auditData({
-          organizationId: created.organization.id,
-          actor: session,
-          action: "CREATE",
-          entity: "USER",
-          entityId: created.admin.id,
-          detail: { email, role: "ADMIN" },
-        }),
-      ],
+    await recordAudit(tx, {
+      organizationId: created.organization.id,
+      actor: session,
+      action: "CREATE",
+      entity: "ORGANIZATION",
+      entityId: created.organization.id,
+      detail: { slug: data.slug, plan: plan.code },
+    });
+    await recordAudit(tx, {
+      organizationId: created.organization.id,
+      actor: session,
+      action: "CREATE",
+      entity: "USER",
+      entityId: created.admin.id,
+      detail: { email, role: "ADMIN" },
     });
     return created;
   });

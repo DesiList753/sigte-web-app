@@ -4,7 +4,7 @@ import { idParam } from "@/lib/ids";
 import type { EventKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import {
   activeEventsWhere,
   EVENT_BLOCKS_INCLUDE,
@@ -210,21 +210,19 @@ export const POST = withTenant(
         }
       }
 
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: "CREATE",
-          entity: "EVENT",
-          entityId: created.id,
-          detail: {
-            title: created.title,
-            kind: created.kind,
-            blocks: blockNames,
-            disableEntry,
-            notified: notifiedCount,
-          },
-        }),
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: "CREATE",
+        entity: "EVENT",
+        entityId: created.id,
+        detail: {
+          title: created.title,
+          kind: created.kind,
+          blocks: blockNames,
+          disableEntry,
+          notified: notifiedCount,
+        },
       });
 
       return { created, notifiedCount };

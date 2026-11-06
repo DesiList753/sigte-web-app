@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { planSchema } from "@/lib/plan-schema";
 
 export const GET = withPlatform(async () => {
@@ -22,15 +22,13 @@ export const POST = withPlatform(async (req, { session }) => {
 
   const plan = await prisma.$transaction(async (tx) => {
     const created = await tx.plan.create({ data });
-    await tx.auditLog.create({
-      data: auditData({
-        organizationId: null,
-        actor: session,
-        action: "CREATE",
-        entity: "PLAN",
-        entityId: created.id,
-        detail: { name: created.name },
-      }),
+    await recordAudit(tx, {
+      organizationId: null,
+      actor: session,
+      action: "CREATE",
+      entity: "PLAN",
+      entityId: created.id,
+      detail: { name: created.name },
     });
     return created;
   });

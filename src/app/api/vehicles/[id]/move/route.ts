@@ -4,6 +4,7 @@ import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { findBlockingEventForBlock } from "@/lib/events";
+import { actorRef, sealAccess } from "@/lib/audit";
 
 const moveSchema = z.object({
   blockId: idParam,
@@ -40,23 +41,25 @@ export const POST = withTenant<{ id: string }>(
 
     const from = vehicle.currentBlock?.name ?? "—";
 
-    await prisma.vehicle.update({
-      where: { id: vehicle.id },
-      data: { currentBlockId: target.id },
-    });
-
-    await prisma.accessLog.create({
-      data: {
-        organizationId,
-        vehicleId: vehicle.id,
-        userId: vehicle.ownerId,
-        guardId: session.sub,
-        method: "MANUAL",
-        direction: "IN",
-        blockId: target.id,
-        authorized: vehicle.authorized,
-        note: `Reubicado desde ${from} → ${target.name}`,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.vehicle.update({
+        where: { id: vehicle.id },
+        data: { currentBlockId: target.id },
+      });
+      const log = await tx.accessLog.create({
+        data: {
+          organizationId,
+          vehicleId: vehicle.id,
+          userId: vehicle.ownerId,
+          guardId: session.sub,
+          method: "MANUAL",
+          direction: "IN",
+          blockId: target.id,
+          authorized: vehicle.authorized,
+          note: `Reubicado desde ${from} → ${target.name}`,
+        },
+      });
+      await sealAccess(tx, log, { actorRef: actorRef(session.sub), extra: { relocation: true } });
     });
 
     return NextResponse.json({

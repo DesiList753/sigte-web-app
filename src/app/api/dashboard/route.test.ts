@@ -2,8 +2,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     membership: { count: vi.fn().mockResolvedValue(0) },
     vehicle: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) },
     parkingBlock: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) },
@@ -15,8 +17,9 @@ vi.mock("@/lib/prisma", () => ({
     infraction: { count: vi.fn().mockResolvedValue(0) },
     notification: { count: vi.fn().mockResolvedValue(0) },
     parkingEvent: { findMany: vi.fn().mockResolvedValue([]) },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { GET } from "./route";

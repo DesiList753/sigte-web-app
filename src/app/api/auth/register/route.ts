@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword, homePath, setSessionCookie, verifyPassword } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson, planError, validate } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { LOCK_MS, isLocked, minutesRemaining, shouldLock } from "@/lib/loginPolicy";
 import { memberByCredential } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
@@ -182,15 +182,13 @@ export async function POST(req: NextRequest) {
           select: { id: true, email: true, name: true },
         });
     await tx.membership.create({ data: { userId: person.id, organizationId: org.id, role: "USER", ...member } });
-    await tx.auditLog.create({
-      data: auditData({
-        organizationId: org.id,
-        actor: { sub: person.id, name: person.name },
-        action: "CREATE",
-        entity: "USER",
-        entityId: person.id,
-        detail: { email: person.email, role: "USER" },
-      }),
+    await recordAudit(tx, {
+      organizationId: org.id,
+      actor: { sub: person.id, name: person.name },
+      action: "CREATE",
+      entity: "USER",
+      entityId: person.id,
+      detail: { email: person.email, role: "USER" },
     });
     return person;
   });

@@ -2,15 +2,18 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     notification: {
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(3),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";

@@ -58,8 +58,8 @@ async function patch(body: Record<string, unknown>) {
 }
 
 function auditActions() {
-  const call = vi.mocked(prisma.auditLog.createMany).mock.calls[0]?.[0] as { data: { action: string }[] } | undefined;
-  return call?.data.map((d) => d.action) ?? [];
+  const calls = vi.mocked(prisma.auditLog.create).mock.calls as unknown as [{ data: { action: string } }][];
+  return calls.map(([arg]) => arg.data.action);
 }
 
 describe("PATCH /api/platform/organizations/[id]", () => {
@@ -74,9 +74,7 @@ describe("PATCH /api/platform/organizations/[id]", () => {
     expect(res.status).toBe(200);
     expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: "1880a14e-add6-4978-8853-156bf346bda4" }, data: { status: "SUSPENDED" } });
     expect(auditActions()).toEqual(["SUSPEND"]);
-    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ organizationId: "1880a14e-add6-4978-8853-156bf346bda4", entity: "ORGANIZATION", actorId: "63a9f0ea-7bb9-4050-896b-649e85481845" })],
-    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ organizationId: "1880a14e-add6-4978-8853-156bf346bda4", entity: "ORGANIZATION", actorId: "63a9f0ea-7bb9-4050-896b-649e85481845" }) });
   });
 
   it("reactivar deja un registro REACTIVATE", async () => {
@@ -88,21 +86,17 @@ describe("PATCH /api/platform/organizations/[id]", () => {
   it("cambiar el plan guarda el plan anterior y el nuevo", async () => {
     await patch({ planId: "2a15a2f5-3f6e-4987-87a3-c42804c2ee6b" });
     expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: "1880a14e-add6-4978-8853-156bf346bda4" }, data: { planId: "2a15a2f5-3f6e-4987-87a3-c42804c2ee6b" } });
-    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ action: "PLAN_CHANGE", detail: { from: "basico", to: "profesional" } })],
-    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "PLAN_CHANGE", detail: { from: "basico", to: "profesional" } }) });
   });
 
   it("editar datos registra solo los campos que cambiaron", async () => {
     await patch({ displayName: "Nueva A", name: "Organización A", brandColor: "#123456" });
-    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ action: "UPDATE", detail: { fields: ["displayName", "brandColor"] } })],
-    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "UPDATE", detail: { fields: ["displayName", "brandColor"] } }) });
   });
 
   it("sin cambios reales no escribe auditoría", async () => {
     await patch({ status: "ACTIVE", planId: "83202865-f672-4679-8b64-4ed4ab81b9df" });
-    expect(prisma.auditLog.createMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it("rechaza un color inválido", async () => {

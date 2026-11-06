@@ -12,6 +12,9 @@ import {
   type UserType,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { randomUUID } from "crypto";
+import { appendChainBatch, sealPayload, type ChainEvent } from "../src/lib/audit-chain";
+import { actorRef } from "../src/lib/audit";
 
 const prisma = new PrismaClient();
 
@@ -381,8 +384,13 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
     vehicles.push({ id: vehicle.id, plate: v.plate, ownerId: vehicle.ownerId, blockId, authorized: v.authorized });
   }
 
-  await prisma.accessLog.deleteMany({ where: { organizationId: org.id } });
-  await prisma.infraction.deleteMany({ where: { organizationId: org.id } });
+  // Fase 3: accesos e infracciones son evidencia append-only (triggers). El seed
+  // ya no los borra: si la organización tiene actividad, se omite esta parte.
+  // Para reiniciar el laboratorio: `pnpm prisma migrate reset` (rol propietario).
+  if ((await prisma.accessLog.count({ where: { organizationId: org.id } })) > 0) {
+    console.log(`  ${def.displayName}: ya tiene actividad; se conservan sus accesos e infracciones.`);
+    return;
+  }
   await prisma.notification.deleteMany({ where: { organizationId: org.id } });
   await prisma.parkingEvent.deleteMany({ where: { organizationId: org.id } });
 
@@ -398,6 +406,7 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
     note?: string,
   ) =>
     logs.push({
+      id: randomUUID(),
       organizationId: org.id,
       vehicleId: v.id,
       userId: v.ownerId,
@@ -407,7 +416,7 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
       direction,
       timestamp,
       authorized,
-      note,
+      note: note ?? null,
     });
 
   for (const v of vehicles) {
@@ -433,25 +442,53 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
       log(pick(active), "IN", ago(day, pick([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]), pick([0, 15, 30, 45])));
     }
   }
-  await prisma.accessLog.createMany({ data: logs });
-
   const byPlate = Object.fromEntries(vehicles.map((v) => [v.plate, v]));
-  await prisma.infraction.createMany({
-    data: def.infractions.map((inf) => {
-      const at = ago(inf.daysAgo, 10, 30);
-      return {
-        organizationId: org.id,
-        vehicleId: byPlate[inf.plate].id,
-        userId: byPlate[inf.plate].ownerId,
-        guardId: userIds[inf.guard],
-        type: inf.type,
-        description: inf.description,
-        status: inf.status,
-        createdAt: at,
-        updatedAt: at,
-      };
-    }),
+  const infractions: Prisma.InfractionCreateManyInput[] = def.infractions.map((inf) => {
+    const at = ago(inf.daysAgo, 10, 30);
+    return {
+      id: randomUUID(),
+      organizationId: org.id,
+      vehicleId: byPlate[inf.plate].id,
+      userId: byPlate[inf.plate].ownerId,
+      guardId: userIds[inf.guard],
+      type: inf.type,
+      description: inf.description,
+      status: inf.status,
+      createdAt: at,
+      updatedAt: at,
+      resolvedById: null,
+      resolvedAt: null,
+      resolution: null,
+      evidenceUrl: null,
+    };
   });
+
+  // Cada acceso e infracción sembrados quedan sellados en la cadena, igual que
+  // los que registra la app, para que verifyChain y verifyRows pasen sobre el seed.
+  const chain: ChainEvent[] = [
+    ...logs.map((l) => ({
+      eventType: "ACCESS_REGISTERED" as const,
+      organizationId: org.id,
+      actorRef: actorRef(l.guardId ?? "system"),
+      subjectRef: l.id!,
+      payload: sealPayload("AccessLog", l as Record<string, unknown>, { vehicleId: l.vehicleId, method: l.method, direction: l.direction, authorized: l.authorized ?? true, blockId: l.blockId ?? null, seed: true }),
+    })),
+    ...infractions.map((i) => ({
+      eventType: "INFRACTION_CREATED" as const,
+      organizationId: org.id,
+      actorRef: actorRef(i.guardId),
+      subjectRef: i.id!,
+      payload: sealPayload("Infraction", i as Record<string, unknown>, { vehicleId: i.vehicleId, type: i.type, status: i.status ?? "OPEN", seed: true }),
+    })),
+  ];
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.accessLog.createMany({ data: logs });
+      await tx.infraction.createMany({ data: infractions });
+      await appendChainBatch(tx, chain);
+    },
+    { timeout: 60_000 }
+  );
 
   await prisma.notification.createMany({
     data: def.notifications.map((n) => ({

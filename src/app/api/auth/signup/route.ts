@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword, homePath, setSessionCookie } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { SIGNUP_PLAN, createOrganization, slugSchema } from "@/lib/organizations";
 
 const schema = z.object({
@@ -48,25 +48,21 @@ export async function POST(req: NextRequest) {
         admin: { name: data.name, email, passwordHash },
       });
       const actor = { sub: result.admin.id, name: result.admin.name };
-      await tx.auditLog.createMany({
-        data: [
-          auditData({
-            organizationId: result.organization.id,
-            actor,
-            action: "CREATE",
-            entity: "ORGANIZATION",
-            entityId: result.organization.id,
-            detail: { slug: data.slug, plan: plan.code },
-          }),
-          auditData({
-            organizationId: result.organization.id,
-            actor,
-            action: "CREATE",
-            entity: "USER",
-            entityId: result.admin.id,
-            detail: { email, role: "ADMIN" },
-          }),
-        ],
+      await recordAudit(tx, {
+        organizationId: result.organization.id,
+        actor,
+        action: "CREATE",
+        entity: "ORGANIZATION",
+        entityId: result.organization.id,
+        detail: { slug: data.slug, plan: plan.code },
+      });
+      await recordAudit(tx, {
+        organizationId: result.organization.id,
+        actor,
+        action: "CREATE",
+        entity: "USER",
+        entityId: result.admin.id,
+        detail: { email, role: "ADMIN" },
       });
       return result;
     })

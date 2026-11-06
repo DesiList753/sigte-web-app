@@ -1,12 +1,15 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     membership: { count: vi.fn().mockResolvedValue(0) },
     parkingBlock: { count: vi.fn().mockResolvedValue(0) },
     vehicle: { count: vi.fn().mockResolvedValue(0) },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { featureBlock, limitBlock, limitKindFor, limitUsage, type PlanInfo } from "./plan";

@@ -3,16 +3,19 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     membership: {
       findMany: vi.fn().mockResolvedValue([
         { role: "ADMIN", credentialId: "A-1", organization: { id: "1880a14e-add6-4978-8853-156bf346bda4", slug: "a", displayName: "Org A", status: "ACTIVE" } },
         { role: "USER", credentialId: null, organization: { id: "40b66312-f779-43ea-86d7-dfceed2e4b05", slug: "c", displayName: "Org C", status: "ACTIVE" } },
       ]),
     },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { GET } from "./route";

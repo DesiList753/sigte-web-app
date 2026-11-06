@@ -8,6 +8,7 @@ import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { findBlockingEventForBlock } from "@/lib/events";
 import { featureBlock } from "@/lib/plan";
 import { verifyQrToken } from "@/lib/qr";
+import { actorRef, sealAccess } from "@/lib/audit";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
@@ -132,37 +133,37 @@ export const POST = withTenant(
       warning = "Vehículo no autorizado. Acceso registrado con advertencia.";
     }
 
-    const log = await prisma.accessLog.create({
-      data: {
-        organizationId,
-        vehicleId: vehicle.id,
-        userId: vehicle.ownerId,
-        guardId: session.sub,
-        method: body.method,
-        direction: body.direction,
-        blockId: blockToAssign,
-        authorized: vehicle.authorized,
-        note: body.note ?? warning,
-      },
-      include: {
-        vehicle: { include: { owner: { select: { id: true, name: true, email: true } } } },
-        block: true,
-      },
-    });
-
-    await prisma.vehicle.update({
-      where: { id: vehicle.id },
-      data: { currentBlockId: body.direction === "IN" ? blockToAssign : null },
-    });
-
     const title = body.direction === "IN" ? "Ingreso registrado" : "Salida registrada";
-    const message =
-      body.direction === "IN"
-        ? `Vehículo ${vehicle.plate} ingresó${log.block ? ` a ${log.block.name}` : ""}.`
-        : `Vehículo ${vehicle.plate} salió.`;
-
-    await prisma.notification.create({
-      data: { organizationId, userId: vehicle.ownerId, title, message },
+    // Acceso, ubicación, aviso al dueño y eslabón de la cadena en una sola transacción (Fase 3).
+    const log = await prisma.$transaction(async (tx) => {
+      const created = await tx.accessLog.create({
+        data: {
+          organizationId,
+          vehicleId: vehicle.id,
+          userId: vehicle.ownerId,
+          guardId: session.sub,
+          method: body.method,
+          direction: body.direction,
+          blockId: blockToAssign,
+          authorized: vehicle.authorized,
+          note: body.note ?? warning,
+        },
+        include: {
+          vehicle: { include: { owner: { select: { id: true, name: true, email: true } } } },
+          block: true,
+        },
+      });
+      await tx.vehicle.update({
+        where: { id: vehicle.id },
+        data: { currentBlockId: body.direction === "IN" ? blockToAssign : null },
+      });
+      const message =
+        body.direction === "IN"
+          ? `Vehículo ${vehicle.plate} ingresó${created.block ? ` a ${created.block.name}` : ""}.`
+          : `Vehículo ${vehicle.plate} salió.`;
+      await tx.notification.create({ data: { organizationId, userId: vehicle.ownerId, title, message } });
+      await sealAccess(tx, created, { actorRef: actorRef(session.sub) });
+      return created;
     });
 
     return NextResponse.json({ log, authorized: vehicle.authorized, warning }, { status: 201 });

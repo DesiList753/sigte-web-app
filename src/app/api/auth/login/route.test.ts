@@ -5,11 +5,14 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ set: vi.fn(), get: vi.fn(), delete: vi.fn() }),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     user: { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({}) },
-  },
-}));
+  }),
+  };
+});
 
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";

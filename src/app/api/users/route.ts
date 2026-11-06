@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { memberByCredential } from "@/lib/members";
 import { limitBlock, limitKindFor } from "@/lib/plan";
 
@@ -97,15 +97,13 @@ export const POST = withTenant(
         select: { role: true, credentialId: true, active: true },
       });
       const created = { ...person, ...membership };
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: "CREATE",
-          entity: "USER",
-          entityId: created.id,
-          detail: { email: created.email, role: created.role },
-        }),
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: "CREATE",
+        entity: "USER",
+        entityId: created.id,
+        detail: { email: created.email, role: created.role },
       });
       return created;
     });

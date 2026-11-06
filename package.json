@@ -12,7 +12,8 @@
     "seed": "tsx prisma/seed.ts",
     "platform:admin": "tsx scripts/create-super-admin.ts",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "audit:verify": "tsx scripts/verify-audit-chain.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

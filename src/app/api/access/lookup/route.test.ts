@@ -3,13 +3,16 @@ import { signQrToken } from "@/lib/qr";
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     vehicle: { findUnique: vi.fn(), findFirst: vi.fn() },
     membership: { findUnique: vi.fn() },
     infraction: { count: vi.fn().mockResolvedValue(0) },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { GET } from "./route";

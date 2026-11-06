@@ -4,7 +4,7 @@ import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit, type AuditInput } from "@/lib/audit";
 import { slugSchema } from "@/lib/organizations";
 import { organizationSettingsSchema } from "@/lib/organization-schema";
 import { limitUsage } from "@/lib/plan";
@@ -76,14 +76,14 @@ export const PATCH = withPlatform<{ id: string }>(async (req, { session, params 
   }
 
   const base = { organizationId: current.id, actor: session, entity: "ORGANIZATION" as const, entityId: current.id };
-  const logs: Prisma.AuditLogCreateManyInput[] = [];
+  const logs: AuditInput[] = [];
   const changed = (Object.keys(fields) as (keyof typeof fields)[]).filter(
     (key) => JSON.stringify(fields[key]) !== JSON.stringify(current[key])
   );
-  if (changed.length) logs.push(auditData({ ...base, action: "UPDATE", detail: { fields: changed } }));
-  if (plan) logs.push(auditData({ ...base, action: "PLAN_CHANGE", detail: { from: current.plan.code, to: plan.code } }));
+  if (changed.length) logs.push({ ...base, action: "UPDATE", detail: { fields: changed } });
+  if (plan) logs.push({ ...base, action: "PLAN_CHANGE", detail: { from: current.plan.code, to: plan.code } });
   if (status && status !== current.status) {
-    logs.push(auditData({ ...base, action: status === "SUSPENDED" ? "SUSPEND" : "REACTIVATE" }));
+    logs.push({ ...base, action: status === "SUSPENDED" ? "SUSPEND" : "REACTIVATE" });
   }
 
   const organization = await prisma.$transaction(async (tx) => {
@@ -91,7 +91,7 @@ export const PATCH = withPlatform<{ id: string }>(async (req, { session, params 
       where: { id: current.id },
       data: { ...fields, ...(plan ? { planId: plan.id } : {}), ...(status ? { status } : {}) },
     });
-    if (logs.length) await tx.auditLog.createMany({ data: logs });
+    for (const log of logs) await recordAudit(tx, log);
     return updated;
   });
 

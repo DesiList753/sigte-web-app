@@ -4,6 +4,7 @@ import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
+import { sealInfraction } from "@/lib/audit";
 
 export const GET = withTenant(async (_req, { session }) => {
   const where: Prisma.InfractionWhereInput = { organizationId: session.organizationId };
@@ -52,23 +53,28 @@ export const POST = withTenant(
     }
     if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 
-    const infraction = await prisma.infraction.create({
-      data: {
-        organizationId,
-        vehicleId: vehicle.id,
-        userId: vehicle.ownerId,
-        guardId: session.sub,
-        type: body.type,
-        description: body.description,
-        status: "OPEN",
-      },
-    });
-
-    const title = "Nueva infracción registrada";
-    const message = `Patente ${vehicle.plate}: ${body.description}`;
-
-    await prisma.notification.create({
-      data: { organizationId, userId: vehicle.ownerId, title, message },
+    const infraction = await prisma.$transaction(async (tx) => {
+      const created = await tx.infraction.create({
+        data: {
+          organizationId,
+          vehicleId: vehicle.id,
+          userId: vehicle.ownerId,
+          guardId: session.sub,
+          type: body.type,
+          description: body.description,
+          status: "OPEN",
+        },
+      });
+      await tx.notification.create({
+        data: {
+          organizationId,
+          userId: vehicle.ownerId,
+          title: "Nueva infracción registrada",
+          message: `Patente ${vehicle.plate}: ${body.description}`,
+        },
+      });
+      await sealInfraction(tx, created, "INFRACTION_CREATED", session.sub);
+      return created;
     });
 
     return NextResponse.json({ infraction }, { status: 201 });

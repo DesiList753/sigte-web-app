@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { EVENT_BLOCKS_INCLUDE, eventBlocksView, eventPhase, resolveAudienceUserIds } from "@/lib/events";
 
 const blockStateSchema = z.object({
@@ -63,19 +63,17 @@ export const PATCH = withTenant<{ id: string; blockId: string }>(
         }
       }
 
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: released ? "REACTIVATE" : "SUSPEND",
-          entity: "EVENT",
-          entityId: event.id,
-          detail: {
-            title: event.title,
-            blocks: [blockName],
-            ...(notifiedCount > 0 ? { notified: notifiedCount } : {}),
-          },
-        }),
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: released ? "REACTIVATE" : "SUSPEND",
+        entity: "EVENT",
+        entityId: event.id,
+        detail: {
+          title: event.title,
+          blocks: [blockName],
+          ...(notifiedCount > 0 ? { notified: notifiedCount } : {}),
+        },
       });
 
       const blocks = await tx.parkingEventBlock.findMany({

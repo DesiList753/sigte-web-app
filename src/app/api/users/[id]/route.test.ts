@@ -60,22 +60,18 @@ describe("PATCH /api/users/[id]", () => {
       data: { role: "GUARD" },
       select: expect.any(Object),
     });
-    expect(prisma.auditLog.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({
           organizationId: ORG_A,
           action: "ROLE_CHANGE",
           entity: "USER",
           entityId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e",
           detail: { email: "target@test.cl", from: "USER", to: "GUARD" },
-        }),
-      ],
-    });
+        }) });
   });
 
   it("no registra auditoría si el rol no cambia", async () => {
     await callPatch("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85", { role: "USER" });
-    expect(prisma.auditLog.createMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it("no deja que una organización cambie el nombre de la persona", async () => {

@@ -4,7 +4,7 @@ import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { ownerSelect, withFlatOwner } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
 import { isUuid } from "@/lib/ids";
@@ -93,15 +93,13 @@ export const POST = withTenant(async (req, { session }) => {
       },
       include: { owner: { select: { id: true, name: true, email: true } } },
     });
-    await tx.auditLog.create({
-      data: auditData({
-        organizationId,
-        actor: session,
-        action: "CREATE",
-        entity: "VEHICLE",
-        entityId: created.id,
-        detail: { plate },
-      }),
+    await recordAudit(tx, {
+      organizationId,
+      actor: session,
+      action: "CREATE",
+      entity: "VEHICLE",
+      entityId: created.id,
+      detail: { plate },
     });
     return created;
   });

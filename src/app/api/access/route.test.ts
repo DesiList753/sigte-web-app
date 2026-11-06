@@ -12,8 +12,10 @@ const mockVehicle = {
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", async () => {
+  const { mockPrismaWithAudit } = await import("@/test/prisma");
+  return {
+    prisma: mockPrismaWithAudit({
     vehicle: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -29,8 +31,9 @@ vi.mock("@/lib/prisma", () => ({
     parkingEvent: { findFirst: vi.fn().mockResolvedValue(null) },
     organization: { findUnique: vi.fn().mockResolvedValue({ defaultBlockId: null }) },
     notification: { create: vi.fn().mockResolvedValue({}) },
-  },
-}));
+  }),
+  };
+});
 
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";

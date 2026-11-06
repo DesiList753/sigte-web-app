@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
-import { auditData } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
 import { loadBlockingEventsByBlock } from "@/lib/events";
 import { limitBlock } from "@/lib/plan";
 
@@ -95,15 +95,13 @@ export const POST = withTenant(
           ...(isDefault ? { defaultOf: { connect: { id: organizationId } } } : {}),
         },
       });
-      await tx.auditLog.create({
-        data: auditData({
-          organizationId,
-          actor: session,
-          action: "CREATE",
-          entity: "PARKING_BLOCK",
-          entityId: created.id,
-          detail: { name: created.name },
-        }),
+      await recordAudit(tx, {
+        organizationId,
+        actor: session,
+        action: "CREATE",
+        entity: "PARKING_BLOCK",
+        entityId: created.id,
+        detail: { name: created.name },
       });
       return created;
     });
