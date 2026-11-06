@@ -71,7 +71,6 @@ type EventDef = {
 };
 
 type OrgDef = {
-  id: string;
   slug: string;
   name: string;
   displayName: string;
@@ -117,7 +116,6 @@ const WELCOME = "Tu cuenta fue creada exitosamente. Puedes generar tu QR de acce
 const WELCOME_NEW = "Tu cuenta fue creada. Registra tu vehículo para obtener tu código QR de acceso.";
 
 const USM: OrgDef = {
-  id: "org_usm_vina",
   slug: "usm-vina",
   name: "Universidad Técnica Federico Santa María, Sede Viña del Mar",
   displayName: "USM Sede Viña del Mar",
@@ -218,7 +216,6 @@ const USM: OrgDef = {
 };
 
 const VALPARAISO: OrgDef = {
-  id: "org_usm_valparaiso",
   slug: "usm-valparaiso",
   name: "Universidad Técnica Federico Santa María, Campus Casa Central Valparaíso",
   displayName: "USM Campus Valparaíso",
@@ -301,7 +298,7 @@ async function seedPlans() {
     const plan = await prisma.plan.upsert({
       where: { code: p.code },
       update: p,
-      create: { id: `plan_${p.code}`, ...p },
+      create: p,
     });
     ids[p.code] = plan.id;
   }
@@ -331,7 +328,7 @@ async function seedOrganization(def: OrgDef, planIds: Record<string, string>) {
   const org = await prisma.organization.upsert({
     where: { slug: def.slug },
     update: orgData,
-    create: { id: def.id, slug: def.slug, ...orgData },
+    create: { slug: def.slug, ...orgData },
   });
 
   const blockIds: Record<string, string> = {};

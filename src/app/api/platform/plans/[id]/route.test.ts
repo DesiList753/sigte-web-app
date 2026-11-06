@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", async () => {
     prisma: mockPrismaWithAudit({
       plan: {
         findUnique: vi.fn(),
-        update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "plan_basico", name: "Básico", ...data })),
+        update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "83202865-f672-4679-8b64-4ed4ab81b9df", name: "Básico", ...data })),
       },
     }),
   };
@@ -19,7 +19,7 @@ import { PATCH } from "./route";
 import { params, platformRequest, tenantRequest } from "@/test/tenant";
 
 const basico = {
-  id: "plan_basico",
+  id: "83202865-f672-4679-8b64-4ed4ab81b9df",
   code: "basico",
   name: "Básico",
   maxUsers: 100,
@@ -30,7 +30,7 @@ const basico = {
 };
 
 async function patch(body: Record<string, unknown>) {
-  return PATCH(await platformRequest("/api/platform/plans/plan_basico", { method: "PATCH", body }), params({ id: "plan_basico" }));
+  return PATCH(await platformRequest("/api/platform/plans/83202865-f672-4679-8b64-4ed4ab81b9df", { method: "PATCH", body }), params({ id: "83202865-f672-4679-8b64-4ed4ab81b9df" }));
 }
 
 describe("PATCH /api/platform/plans/[id]", () => {
@@ -43,7 +43,7 @@ describe("PATCH /api/platform/plans/[id]", () => {
     const res = await patch({ maxGuards: 5, maxUsers: 100, features: ["QR", "INFRACTIONS", "QR"] });
     expect(res.status).toBe(200);
     expect(prisma.plan.update).toHaveBeenCalledWith({
-      where: { id: "plan_basico" },
+      where: { id: "83202865-f672-4679-8b64-4ed4ab81b9df" },
       data: { maxGuards: 5, maxUsers: 100, features: ["QR", "INFRACTIONS"] },
     });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({
@@ -58,7 +58,7 @@ describe("PATCH /api/platform/plans/[id]", () => {
 
   it("permite dejar un límite sin tope", async () => {
     await patch({ maxVehicles: null });
-    expect(prisma.plan.update).toHaveBeenCalledWith({ where: { id: "plan_basico" }, data: { maxVehicles: null } });
+    expect(prisma.plan.update).toHaveBeenCalledWith({ where: { id: "83202865-f672-4679-8b64-4ed4ab81b9df" }, data: { maxVehicles: null } });
   });
 
   it("rechaza un límite menor que 1", async () => {
@@ -75,8 +75,8 @@ describe("PATCH /api/platform/plans/[id]", () => {
 
   it("un ADMIN de organización no puede editar planes", async () => {
     const res = await PATCH(
-      await tenantRequest("/api/platform/plans/plan_basico", { role: "ADMIN" }, { method: "PATCH", body: { maxUsers: 9999 } }),
-      params({ id: "plan_basico" })
+      await tenantRequest("/api/platform/plans/83202865-f672-4679-8b64-4ed4ab81b9df", { role: "ADMIN" }, { method: "PATCH", body: { maxUsers: 9999 } }),
+      params({ id: "83202865-f672-4679-8b64-4ed4ab81b9df" })
     );
     expect(res.status).toBe(403);
     expect(prisma.plan.update).not.toHaveBeenCalled();

@@ -10,27 +10,27 @@ vi.mock("@/lib/prisma", async () => {
         findMany: vi.fn().mockResolvedValue([]),
         create: vi.fn().mockImplementation(({ data }) =>
           Promise.resolve({
-            id: "ev-1",
+            id: "203d46f7-ec75-4e52-8fc0-289ae8ae8f9d",
             status: "ACTIVE",
             startsAt: data.startsAt ?? new Date(),
             endsAt: data.endsAt ?? null,
             ...data,
             blocks: [
-              { block: { id: "block-1", name: "Estacionamiento 1" } },
+              { block: { id: "087eae96-bca8-48ba-8273-75a46cb19193", name: "Estacionamiento 1" } },
             ],
           })
         ),
       },
       parkingBlock: {
         findMany: vi.fn().mockResolvedValue([
-          { id: "block-1", name: "Estacionamiento 1" },
+          { id: "087eae96-bca8-48ba-8273-75a46cb19193", name: "Estacionamiento 1" },
         ]),
       },
       membership: {
-        findMany: vi.fn().mockResolvedValue([{ userId: "u-1" }, { userId: "u-2" }]),
+        findMany: vi.fn().mockResolvedValue([{ userId: "a6048cbd-ca02-4cd4-8376-1171122c6735" }, { userId: "cdc67508-f428-4096-8634-58367f70e3cd" }]),
       },
       vehicle: {
-        findMany: vi.fn().mockResolvedValue([{ ownerId: "u-1", currentBlockId: "block-1" }]),
+        findMany: vi.fn().mockResolvedValue([{ ownerId: "a6048cbd-ca02-4cd4-8376-1171122c6735", currentBlockId: "087eae96-bca8-48ba-8273-75a46cb19193" }]),
       },
       notification: {
         createMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -49,7 +49,7 @@ describe("GET /api/events", () => {
   it("permite a un USER consultar eventos activos del banner filtrados por su organización", async () => {
     vi.mocked(prisma.parkingEvent.findMany).mockResolvedValueOnce([
       {
-        id: "ev-all",
+        id: "646ba782-b2a9-4ba8-8a0e-4b95baaa6c2e",
         title: "Exposición",
         description: "Cerrado Est. 3",
         kind: "EVENT",
@@ -57,10 +57,10 @@ describe("GET /api/events", () => {
         audience: "ALL",
         startsAt: new Date("2026-10-28T10:00:00Z"),
         endsAt: null,
-        blocks: [{ block: { id: "block-3", name: "Estacionamiento 3" } }],
+        blocks: [{ block: { id: "937bca10-bce8-45da-8924-c310953836d1", name: "Estacionamiento 3" } }],
       },
       {
-        id: "ev-guards",
+        id: "4de1e7d3-92cf-4435-81eb-84d58bafe4ae",
         title: "Cambio de turno",
         description: "Interno",
         kind: "NOTICE",
@@ -72,18 +72,18 @@ describe("GET /api/events", () => {
       },
     ] as never);
 
-    const req = await tenantRequest("/api/events?scope=active", { role: "USER", sub: "u-1" });
+    const req = await tenantRequest("/api/events?scope=active", { role: "USER", sub: "a6048cbd-ca02-4cd4-8376-1171122c6735" });
     const res = await GET(req, params({}));
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(prisma.parkingEvent.findMany).toHaveBeenCalledWith(scopedTo(ORG_A));
     expect(body.events).toHaveLength(1);
-    expect(body.events[0].id).toBe("ev-all");
+    expect(body.events[0].id).toBe("646ba782-b2a9-4ba8-8a0e-4b95baaa6c2e");
   });
 
   it("impide a un USER listar el historial administrativo completo de eventos", async () => {
-    const req = await tenantRequest("/api/events", { role: "USER", sub: "u-1" });
+    const req = await tenantRequest("/api/events", { role: "USER", sub: "a6048cbd-ca02-4cd4-8376-1171122c6735" });
     const res = await GET(req, params({}));
     expect(res.status).toBe(403);
     expect(prisma.parkingEvent.findMany).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe("POST /api/events", () => {
           title: "Urgencia en Estacionamiento 1",
           description: "Fuga de agua en acceso norte",
           kind: "EMERGENCY",
-          blockIds: ["block-1"],
+          blockIds: ["087eae96-bca8-48ba-8273-75a46cb19193"],
           disableEntry: true,
           audience: "ALL",
           notify: true,
@@ -130,7 +130,7 @@ describe("POST /api/events", () => {
     const res = await POST(req, params({}));
     expect(res.status).toBe(201);
     expect(prisma.parkingBlock.findMany).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, id: { in: ["block-1"] } },
+      where: { organizationId: ORG_A, id: { in: ["087eae96-bca8-48ba-8273-75a46cb19193"] } },
       select: { id: true, name: true },
     });
     expect(prisma.membership.findMany).toHaveBeenCalledWith(scopedTo(ORG_A));
@@ -138,7 +138,7 @@ describe("POST /api/events", () => {
       data: expect.arrayContaining([
         expect.objectContaining({
           organizationId: ORG_A,
-          userId: "u-1",
+          userId: "a6048cbd-ca02-4cd4-8376-1171122c6735",
           kind: "EMERGENCY",
         }),
       ]),
@@ -156,7 +156,7 @@ describe("POST /api/events", () => {
         body: {
           title: "Evento cruzado",
           description: "Intento con bloque ajeno",
-          blockIds: ["block-org-b"],
+          blockIds: ["7b0e8d5c-2f6a-4c1e-9b3d-5a8f0c2e4d6b"],
         },
       }
     );

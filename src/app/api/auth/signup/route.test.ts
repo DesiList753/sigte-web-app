@@ -55,11 +55,11 @@ describe("POST /api/auth/signup", () => {
     vi.clearAllMocks();
     vi.mocked(prisma.organization.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.plan.findUnique).mockResolvedValue({ id: "plan_basico", code: "basico" } as never);
+    vi.mocked(prisma.plan.findUnique).mockResolvedValue({ id: "83202865-f672-4679-8b64-4ed4ab81b9df", code: "basico" } as never);
     vi.mocked(prisma.$transaction).mockImplementation(((fn: (client: typeof tx) => unknown) => fn(tx)) as never);
-    tx.organization.create.mockImplementation(({ data }) => Promise.resolve({ id: "org-new", ...data }));
-    tx.parkingBlock.create.mockResolvedValue({ id: "block-new" });
-    tx.user.create.mockImplementation(({ data }) => Promise.resolve({ id: "admin-new", ...data }));
+    tx.organization.create.mockImplementation(({ data }) => Promise.resolve({ id: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", ...data }));
+    tx.parkingBlock.create.mockResolvedValue({ id: "39079ba4-77fb-4feb-8fe7-f4b1a48c2051" });
+    tx.user.create.mockImplementation(({ data }) => Promise.resolve({ id: "530d8815-6f1d-4ce6-8e33-f2802479cb6c", ...data }));
     tx.auditLog.createMany.mockResolvedValue({ count: 2 });
   });
 
@@ -72,23 +72,23 @@ describe("POST /api/auth/signup", () => {
         name: "Clínica Los Andes",
         displayName: "Clínica Los Andes",
         slug: "clinica-los-andes",
-        planId: "plan_basico",
+        planId: "83202865-f672-4679-8b64-4ed4ab81b9df",
       },
     });
     expect(tx.parkingBlock.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        organizationId: "org-new",
+        organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1",
         name: "No definido",
-        defaultOf: { connect: { id: "org-new" } },
+        defaultOf: { connect: { id: "42379b9b-0336-4b85-8f74-c1303b5ff4c1" } },
       }),
     });
     expect(tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: "ana@clinica.cl", lastOrganizationId: "org-new", memberships: { create: { organizationId: "org-new", role: "ADMIN" } } }),
+      data: expect.objectContaining({ email: "ana@clinica.cl", lastOrganizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", memberships: { create: { organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", role: "ADMIN" } } }),
     });
     expect(tx.auditLog.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ organizationId: "org-new", entity: "ORGANIZATION", action: "CREATE", actorId: "admin-new" }),
-        expect.objectContaining({ organizationId: "org-new", entity: "USER", action: "CREATE", actorId: "admin-new" }),
+        expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", entity: "ORGANIZATION", action: "CREATE", actorId: "530d8815-6f1d-4ce6-8e33-f2802479cb6c" }),
+        expect.objectContaining({ organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", entity: "USER", action: "CREATE", actorId: "530d8815-6f1d-4ce6-8e33-f2802479cb6c" }),
       ],
     });
     expect(prisma.organization.create).not.toHaveBeenCalled();
@@ -97,9 +97,9 @@ describe("POST /api/auth/signup", () => {
     const [name, token] = (await cookieSet()).mock.calls[0];
     expect(name).toBe(COOKIE_NAME);
     expect(await verifyToken(token as string)).toMatchObject({
-      sub: "admin-new",
+      sub: "530d8815-6f1d-4ce6-8e33-f2802479cb6c",
       role: "ADMIN",
-      organizationId: "org-new",
+      organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1",
     });
   });
 
@@ -111,14 +111,14 @@ describe("POST /api/auth/signup", () => {
   });
 
   it("responde 409 si el enlace ya está en uso", async () => {
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "org-a" } as never);
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "1880a14e-add6-4978-8853-156bf346bda4" } as never);
     const res = await POST(request(form));
     expect(res.status).toBe(409);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("responde 409 si el correo ya tiene cuenta", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "u-1" } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "a6048cbd-ca02-4cd4-8376-1171122c6735" } as never);
     const res = await POST(request(form));
     expect(res.status).toBe(409);
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -135,15 +135,15 @@ describe("POST /api/auth/signup", () => {
 
   it("ignora el plan, el rol y la organización que vengan en el envío", async () => {
     await POST(
-      request({ ...form, planId: "plan_institucional", organizationId: "org-b", role: "SUPER_ADMIN", status: "SUSPENDED" })
+      request({ ...form, planId: "66d80e07-ad58-4b49-85d6-4baa40330dc3", organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", role: "SUPER_ADMIN", status: "SUSPENDED" })
     );
     expect(prisma.plan.findUnique).toHaveBeenCalledWith({ where: { code: "basico" }, select: { id: true, code: true } });
     expect(tx.organization.create).toHaveBeenCalledWith({
       data: expect.not.objectContaining({ status: expect.anything() }),
     });
-    expect(tx.organization.create).toHaveBeenCalledWith({ data: expect.objectContaining({ planId: "plan_basico" }) });
+    expect(tx.organization.create).toHaveBeenCalledWith({ data: expect.objectContaining({ planId: "83202865-f672-4679-8b64-4ed4ab81b9df" }) });
     expect(tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ memberships: { create: { organizationId: "org-new", role: "ADMIN" } } }),
+      data: expect.objectContaining({ memberships: { create: { organizationId: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", role: "ADMIN" } } }),
     });
   });
 

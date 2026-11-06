@@ -3,11 +3,13 @@ import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { jsonError, withTenant } from "@/lib/api";
 import { signQrToken } from "@/lib/qr";
+import { isUuid } from "@/lib/ids";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
   const vehicleId = url.searchParams.get("vehicleId");
   if (!vehicleId) return jsonError(400, "vehicleId requerido");
+  if (!isUuid(vehicleId)) return jsonError(400, "Identificador inválido");
 
   const vehicle = await prisma.vehicle.findFirst({
     where: { id: vehicleId, organizationId: session.organizationId },

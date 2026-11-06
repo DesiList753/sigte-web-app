@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import type { EventKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
@@ -115,7 +116,7 @@ const createEventSchema = z.object({
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().min(3).max(1000),
   kind: z.enum(["EVENT", "EMERGENCY", "MAINTENANCE", "NOTICE"]).default("EVENT"),
-  blockIds: z.array(z.string().min(1)).default([]),
+  blockIds: z.array(idParam).default([]),
   disableEntry: z.boolean().default(true),
   showBanner: z.boolean().default(true),
   startsAt: z.string().datetime().optional(),

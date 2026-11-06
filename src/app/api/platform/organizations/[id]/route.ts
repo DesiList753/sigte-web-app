@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
@@ -48,7 +49,7 @@ export const GET = withPlatform<{ id: string }>(async (_req, { params }) => {
 const patchSchema = organizationSettingsSchema.extend({
   name: z.string().min(2).optional(),
   slug: slugSchema.optional(),
-  planId: z.string().min(1).optional(),
+  planId: idParam.optional(),
   status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
 });
 

@@ -10,7 +10,7 @@ vi.mock("@/lib/prisma", async () => {
         findMany: vi.fn().mockResolvedValue([]),
         findUnique: vi.fn().mockResolvedValue(null),
         count: vi.fn().mockResolvedValue(0),
-        create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "new-vehicle", ...data })),
+        create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "834d08f9-915b-4b0b-88ad-df1a6aa8a8a5", ...data })),
       },
       membership: { findUnique: vi.fn() },
     }),
@@ -35,9 +35,9 @@ describe("GET /api/vehicles", () => {
   });
 
   it("a un USER lo limita a sus vehículos", async () => {
-    await GET(await tenantRequest("/api/vehicles", { role: "USER", sub: "user-a" }), params({}));
+    await GET(await tenantRequest("/api/vehicles", { role: "USER", sub: "ba513e5d-1619-4430-8d09-0b44b34598d5" }), params({}));
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: ORG_A, ownerId: "user-a" } })
+      expect.objectContaining({ where: { organizationId: ORG_A, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } })
     );
   });
 });
@@ -46,13 +46,13 @@ describe("POST /api/vehicles", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("crea el vehículo en la organización de la sesión", async () => {
-    const res = await post("USER", { plate: "ab 1234" }, "user-a");
+    const res = await post("USER", { plate: "ab 1234" }, "ba513e5d-1619-4430-8d09-0b44b34598d5");
     expect(res.status).toBe(201);
     expect(prisma.vehicle.findUnique).toHaveBeenCalledWith({
       where: { organizationId_plate: { organizationId: ORG_A, plate: "AB1234" } },
     });
     expect(prisma.vehicle.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ organizationId: ORG_A, ownerId: "user-a" }) })
+      expect.objectContaining({ data: expect.objectContaining({ organizationId: ORG_A, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" }) })
     );
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "CREATE", "VEHICLE"));
   });
@@ -61,7 +61,7 @@ describe("POST /api/vehicles", () => {
     vi.mocked(prisma.vehicle.count).mockResolvedValueOnce(150);
     const req = await tenantRequest(
       "/api/vehicles",
-      { role: "USER", sub: "user-a", plan: { name: "Básico", maxVehicles: 150 } },
+      { role: "USER", sub: "ba513e5d-1619-4430-8d09-0b44b34598d5", plan: { name: "Básico", maxVehicles: 150 } },
       { method: "POST", body: { plate: "AB1234" } }
     );
     const res = await POST(req, params({}));
@@ -71,14 +71,14 @@ describe("POST /api/vehicles", () => {
   });
 
   it("un ADMIN no puede asignar un dueño de otra organización", async () => {
-    vi.mocked(prisma.membership.findUnique).mockImplementation(onlyMemberOf(ORG_B, { userId: "user-b" }));
-    const res = await post("ADMIN", { plate: "AB1234", ownerId: "user-b" });
+    vi.mocked(prisma.membership.findUnique).mockImplementation(onlyMemberOf(ORG_B, { userId: "2549140f-3853-4bd8-8593-0f68ab627390" }));
+    const res = await post("ADMIN", { plate: "AB1234", ownerId: "2549140f-3853-4bd8-8593-0f68ab627390" });
     expect(res.status).toBe(404);
     expect(prisma.vehicle.create).not.toHaveBeenCalled();
   });
 
   it("un USER no puede autorizar su vehículo al crearlo", async () => {
-    await post("USER", { plate: "AB1234", authorized: false }, "user-a");
+    await post("USER", { plate: "AB1234", authorized: false }, "ba513e5d-1619-4430-8d09-0b44b34598d5");
     expect(prisma.vehicle.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ authorized: undefined }) })
     );

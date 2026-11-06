@@ -7,9 +7,9 @@ vi.mock("@/lib/prisma", async () => {
   return {
     prisma: mockPrismaWithAudit({
       plan: {
-        findMany: vi.fn().mockResolvedValue([{ id: "plan_basico", name: "Básico" }]),
+        findMany: vi.fn().mockResolvedValue([{ id: "83202865-f672-4679-8b64-4ed4ab81b9df", name: "Básico" }]),
         findUnique: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "plan_new", ...data })),
+        create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "0c848ee1-5109-4220-88f1-3174d917bde2", ...data })),
       },
     }),
   };
@@ -52,12 +52,12 @@ describe("POST /api/platform/plans", () => {
     expect(res.status).toBe(201);
     expect(prisma.plan.create).toHaveBeenCalledWith({ data: empresa });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ organizationId: null, action: "CREATE", entity: "PLAN", actorId: "root" }),
+      data: expect.objectContaining({ organizationId: null, action: "CREATE", entity: "PLAN", actorId: "63a9f0ea-7bb9-4050-896b-649e85481845" }),
     });
   });
 
   it("rechaza un código repetido", async () => {
-    vi.mocked(prisma.plan.findUnique).mockResolvedValueOnce({ id: "plan_empresa" } as never);
+    vi.mocked(prisma.plan.findUnique).mockResolvedValueOnce({ id: "d3197986-f79b-416c-8caa-a034e3deb1ad" } as never);
     const res = await POST(await platformRequest("/api/platform/plans", { method: "POST", body: empresa }), params({}));
     expect(res.status).toBe(409);
     expect(prisma.plan.create).not.toHaveBeenCalled();

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
@@ -21,7 +22,7 @@ export const GET = withTenant(async (_req, { session }) => {
 }, { feature: "INFRACTIONS" });
 
 const createSchema = z.object({
-  vehicleId: z.string().optional(),
+  vehicleId: idParam.optional(),
   plate: z.string().optional(),
   type: z.enum([
     "WRONG_BLOCK",

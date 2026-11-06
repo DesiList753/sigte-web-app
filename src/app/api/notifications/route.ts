@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { parseJson, withTenant } from "@/lib/api";
 
@@ -25,7 +26,7 @@ export const GET = withTenant(async (req, { session }) => {
 });
 
 const markSchema = z.union([
-  z.object({ ids: z.array(z.string()).min(1) }),
+  z.object({ ids: z.array(idParam).min(1) }),
   z.object({ all: z.literal(true) }),
 ]);
 

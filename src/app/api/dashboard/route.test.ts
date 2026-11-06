@@ -48,14 +48,14 @@ describe("GET /api/dashboard", () => {
   });
 
   it("las métricas de un USER se limitan a sus datos y su organización", async () => {
-    const res = await GET(await tenantRequest("/api/dashboard", { role: "USER", sub: "user-a" }), params({}));
+    const res = await GET(await tenantRequest("/api/dashboard", { role: "USER", sub: "ba513e5d-1619-4430-8d09-0b44b34598d5" }), params({}));
     expect((await res.json()).scope).toBe("user");
-    expect(prisma.vehicle.count).toHaveBeenCalledWith({ where: { organizationId: ORG_A, ownerId: "user-a" } });
+    expect(prisma.vehicle.count).toHaveBeenCalledWith({ where: { organizationId: ORG_A, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } });
     expect(prisma.infraction.count).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, userId: "user-a", status: "OPEN" },
+      where: { organizationId: ORG_A, userId: "ba513e5d-1619-4430-8d09-0b44b34598d5", status: "OPEN" },
     });
     expect(prisma.notification.count).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, userId: "user-a", read: false },
+      where: { organizationId: ORG_A, userId: "ba513e5d-1619-4430-8d09-0b44b34598d5", read: false },
     });
   });
 

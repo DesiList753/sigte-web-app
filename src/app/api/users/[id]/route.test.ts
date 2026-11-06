@@ -14,9 +14,9 @@ vi.mock("@/lib/prisma", async () => {
           role: "GUARD",
           active: true,
           credentialId: null,
-          user: { id: "target-1", email: "target@test.cl", name: "Target" },
+          user: { id: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", email: "target@test.cl", name: "Target" },
         }),
-        delete: vi.fn().mockResolvedValue({ id: "mbr-1" }),
+        delete: vi.fn().mockResolvedValue({ id: "e2af390c-8358-412e-8f9f-6a27d4d65498" }),
       },
       vehicle: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       notification: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
@@ -29,7 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { DELETE, PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyMemberOf, params, tenantRequest } from "@/test/tenant";
 
-const target = { id: "mbr-1", role: "USER", active: true, credentialId: null, user: { email: "target@test.cl" } };
+const target = { id: "e2af390c-8358-412e-8f9f-6a27d4d65498", role: "USER", active: true, credentialId: null, user: { email: "target@test.cl" } };
 
 async function callPatch(
   role: "USER" | "GUARD" | "ADMIN",
@@ -37,8 +37,8 @@ async function callPatch(
   body: Record<string, unknown>,
   organizationId = ORG_A
 ) {
-  const req = await tenantRequest("/api/users/target-1", { role, sub, organizationId }, { method: "PATCH", body });
-  return PATCH(req, params({ id: "target-1" }));
+  const req = await tenantRequest("/api/users/d1074e9b-2105-49fa-8612-e6a56ad96d8e", { role, sub, organizationId }, { method: "PATCH", body });
+  return PATCH(req, params({ id: "d1074e9b-2105-49fa-8612-e6a56ad96d8e" }));
 }
 
 async function callDelete(sub: string, targetId: string, organizationId = ORG_A) {
@@ -53,10 +53,10 @@ describe("PATCH /api/users/[id]", () => {
   });
 
   it("permite a un ADMIN cambiar el rol de otra persona en su organización", async () => {
-    const res = await callPatch("ADMIN", "admin-1", { role: "GUARD" });
+    const res = await callPatch("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85", { role: "GUARD" });
     expect(res.status).toBe(200);
     expect(prisma.membership.update).toHaveBeenCalledWith({
-      where: { id: "mbr-1" },
+      where: { id: "e2af390c-8358-412e-8f9f-6a27d4d65498" },
       data: { role: "GUARD" },
       select: expect.any(Object),
     });
@@ -66,7 +66,7 @@ describe("PATCH /api/users/[id]", () => {
           organizationId: ORG_A,
           action: "ROLE_CHANGE",
           entity: "USER",
-          entityId: "target-1",
+          entityId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e",
           detail: { email: "target@test.cl", from: "USER", to: "GUARD" },
         }),
       ],
@@ -74,12 +74,12 @@ describe("PATCH /api/users/[id]", () => {
   });
 
   it("no registra auditoría si el rol no cambia", async () => {
-    await callPatch("ADMIN", "admin-1", { role: "USER" });
+    await callPatch("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85", { role: "USER" });
     expect(prisma.auditLog.createMany).not.toHaveBeenCalled();
   });
 
   it("no deja que una organización cambie el nombre de la persona", async () => {
-    await callPatch("ADMIN", "admin-1", { name: "Otro nombre", role: "GUARD" });
+    await callPatch("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85", { name: "Otro nombre", role: "GUARD" });
     expect(prisma.membership.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { role: "GUARD" } })
     );
@@ -92,7 +92,7 @@ describe("PATCH /api/users/[id]", () => {
   });
 
   it("rechaza a un USER (no es ADMIN)", async () => {
-    const res = await callPatch("USER", "user-1", { role: "ADMIN" });
+    const res = await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", { role: "ADMIN" });
     expect(res.status).toBe(403);
     expect(prisma.membership.update).not.toHaveBeenCalled();
   });
@@ -101,7 +101,7 @@ describe("PATCH /api/users/[id]", () => {
     const res = await callPatch("ADMIN", "admin-b", { role: "ADMIN" }, ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.membership.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId_organizationId: { userId: "target-1", organizationId: ORG_B } } })
+      expect.objectContaining({ where: { userId_organizationId: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_B } } })
     );
     expect(prisma.membership.update).not.toHaveBeenCalled();
   });
@@ -109,10 +109,10 @@ describe("PATCH /api/users/[id]", () => {
   it("no permite dejar a la organización sin administradores activos", async () => {
     vi.mocked(prisma.membership.findUnique).mockResolvedValue({ ...target, role: "ADMIN" } as never);
     vi.mocked(prisma.membership.count).mockResolvedValueOnce(0);
-    const res = await callPatch("ADMIN", "target-1", { role: "USER" });
+    const res = await callPatch("ADMIN", "d1074e9b-2105-49fa-8612-e6a56ad96d8e", { role: "USER" });
     expect(res.status).toBe(409);
     expect(prisma.membership.count).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, role: "ADMIN", active: true, NOT: { userId: "target-1" } },
+      where: { organizationId: ORG_A, role: "ADMIN", active: true, NOT: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e" } },
     });
     expect(prisma.membership.update).not.toHaveBeenCalled();
   });
@@ -126,11 +126,11 @@ describe("PATCH /api/users/[id] con límites del plan", () => {
 
   async function patchWithPlan(body: Record<string, unknown>, plan: Record<string, unknown>) {
     const req = await tenantRequest(
-      "/api/users/target-1",
-      { role: "ADMIN", sub: "admin-1", plan },
+      "/api/users/d1074e9b-2105-49fa-8612-e6a56ad96d8e",
+      { role: "ADMIN", sub: "f6a3266e-ad53-4628-8b1b-126064854c85", plan },
       { method: "PATCH", body }
     );
-    return PATCH(req, params({ id: "target-1" }));
+    return PATCH(req, params({ id: "d1074e9b-2105-49fa-8612-e6a56ad96d8e" }));
   }
 
   it("no convierte en guardia si el plan llegó al tope de guardias", async () => {
@@ -163,23 +163,23 @@ describe("DELETE /api/users/[id]", () => {
   });
 
   it("quita a la persona de la organización sin borrar su cuenta", async () => {
-    const res = await callDelete("admin-1", "target-1");
+    const res = await callDelete("f6a3266e-ad53-4628-8b1b-126064854c85", "d1074e9b-2105-49fa-8612-e6a56ad96d8e");
     expect(res.status).toBe(200);
-    expect(prisma.membership.delete).toHaveBeenCalledWith({ where: { id: "mbr-1" } });
-    expect(prisma.vehicle.deleteMany).toHaveBeenCalledWith({ where: { ownerId: "target-1", organizationId: ORG_A } });
-    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({ where: { userId: "target-1", organizationId: ORG_A } });
+    expect(prisma.membership.delete).toHaveBeenCalledWith({ where: { id: "e2af390c-8358-412e-8f9f-6a27d4d65498" } });
+    expect(prisma.vehicle.deleteMany).toHaveBeenCalledWith({ where: { ownerId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({ where: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
     expect(prisma.user.delete).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "DELETE", "USER"));
   });
 
   it("un ADMIN no puede quitarse a sí mismo", async () => {
-    const res = await callDelete("admin-1", "admin-1");
+    const res = await callDelete("f6a3266e-ad53-4628-8b1b-126064854c85", "f6a3266e-ad53-4628-8b1b-126064854c85");
     expect(res.status).toBe(400);
     expect(prisma.membership.delete).not.toHaveBeenCalled();
   });
 
   it("un ADMIN de otra organización no puede quitar a la persona", async () => {
-    const res = await callDelete("admin-b", "target-1", ORG_B);
+    const res = await callDelete("admin-b", "d1074e9b-2105-49fa-8612-e6a56ad96d8e", ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.membership.delete).not.toHaveBeenCalled();
     expect(prisma.vehicle.deleteMany).not.toHaveBeenCalled();
@@ -188,10 +188,10 @@ describe("DELETE /api/users/[id]", () => {
 
   it("no quita a quien registró infracciones en esta organización y sugiere desactivarlo", async () => {
     vi.mocked(prisma.infraction.count).mockResolvedValueOnce(3);
-    const res = await callDelete("admin-1", "target-1");
+    const res = await callDelete("f6a3266e-ad53-4628-8b1b-126064854c85", "d1074e9b-2105-49fa-8612-e6a56ad96d8e");
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/desact/i);
-    expect(prisma.infraction.count).toHaveBeenCalledWith({ where: { guardId: "target-1", organizationId: ORG_A } });
+    expect(prisma.infraction.count).toHaveBeenCalledWith({ where: { guardId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
     expect(prisma.membership.delete).not.toHaveBeenCalled();
   });
 });

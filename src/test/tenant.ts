@@ -1,13 +1,14 @@
 import { NextRequest } from "next/server";
 import { expect, vi } from "vitest";
+import { tid } from "./ids";
 import type { OrganizationStatus } from "@prisma/client";
 import { loadActor } from "@/lib/actor";
 import { COOKIE_NAME, signToken } from "@/lib/jwt";
 import type { TenantRole } from "@/lib/auth";
 import type { PlanInfo } from "@/lib/plan";
 
-export const ORG_A = "org-a";
-export const ORG_B = "org-b";
+export const ORG_A = "1880a14e-add6-4978-8853-156bf346bda4";
+export const ORG_B = "d087736a-ff3b-443e-8f72-6f1f2d12d25d";
 
 export const ORG_BRAND = {
   slug: "org-a-slug",
@@ -48,7 +49,7 @@ function build(path: string, token: string, init: Init) {
 }
 
 export async function tenantRequest(path: string, as: As, init: Init = {}) {
-  const sub = as.sub ?? `${as.role.toLowerCase()}-a`;
+  const sub = as.sub ?? tid(`${as.role.toLowerCase()}-a`);
   const organizationId = as.organizationId ?? ORG_A;
   const email = `${sub}@test.cl`;
   vi.mocked(loadActor).mockResolvedValue({
@@ -66,7 +67,7 @@ export async function tenantRequest(path: string, as: As, init: Init = {}) {
 
 export async function platformRequest(path: string, init: Init = {}) {
   vi.mocked(loadActor).mockResolvedValue({
-    id: "root",
+    id: "63a9f0ea-7bb9-4050-896b-649e85481845",
     email: "root@vanillasoft.test",
     name: "Equipo VanillaSoft",
     role: "SUPER_ADMIN",
@@ -75,7 +76,7 @@ export async function platformRequest(path: string, init: Init = {}) {
     organization: null,
   });
   const token = await signToken({
-    sub: "root",
+    sub: "63a9f0ea-7bb9-4050-896b-649e85481845",
     email: "root@vanillasoft.test",
     role: "SUPER_ADMIN",
     name: "Equipo VanillaSoft",

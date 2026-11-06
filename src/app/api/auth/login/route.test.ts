@@ -32,21 +32,23 @@ function request(email: string, password: string, extra: Record<string, unknown>
 const CORRECT_PASSWORD = "correcta123";
 let correctHash: string;
 
+const SLUGS: Record<string, string> = { "1880a14e-add6-4978-8853-156bf346bda4": "org-a-slug", "d087736a-ff3b-443e-8f72-6f1f2d12d25d": "org-b-slug" };
+
 function membership(organizationId: string, role = "USER", status = "ACTIVE") {
-  return { role, organizationId, organization: { slug: `${organizationId}-slug`, status } };
+  return { role, organizationId, organization: { slug: SLUGS[organizationId] ?? `${organizationId}-slug`, status } };
 }
 
 function user(overrides: Record<string, unknown> = {}) {
   return {
-    id: "user-1",
+    id: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
     email: "u@test.cl",
     passwordHash: correctHash,
     name: "Usuario",
     platformAdmin: false,
     failedLoginAttempts: 0,
     lockedUntil: null,
-    lastOrganizationId: "org-a",
-    memberships: [membership("org-a")],
+    lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4",
+    memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4")],
     ...overrides,
   } as never;
 }
@@ -70,7 +72,7 @@ describe("POST /api/auth/login", () => {
     const res = await POST(request("u@test.cl", "incorrecta"));
     expect(res.status).toBe(401);
     expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
       data: { failedLoginAttempts: 3 },
     });
   });
@@ -79,7 +81,7 @@ describe("POST /api/auth/login", () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 4 }));
     await POST(request("u@test.cl", "incorrecta"));
     expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
       data: expect.objectContaining({ failedLoginAttempts: 0, lockedUntil: expect.any(Date) }),
     });
   });
@@ -89,7 +91,7 @@ describe("POST /api/auth/login", () => {
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
     expect(res.status).toBe(200);
     expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
       data: { failedLoginAttempts: 0, lockedUntil: null },
     });
   });
@@ -102,11 +104,11 @@ describe("POST /api/auth/login", () => {
     expect(body.token).toBeUndefined();
     const [name, token] = (await cookieSet()).mock.calls[0];
     expect(name).toBe(COOKIE_NAME);
-    expect((await verifyToken(token as string))?.organizationId).toBe("org-a");
+    expect((await verifyToken(token as string))?.organizationId).toBe("1880a14e-add6-4978-8853-156bf346bda4");
   });
 
   it("rechaza el login si la organización está suspendida", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [membership("org-a", "USER", "SUSPENDED")] }));
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4", "USER", "SUSPENDED")] }));
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
     expect(res.status).toBe(403);
     expect(await cookieSet()).not.toHaveBeenCalled();
@@ -160,30 +162,30 @@ describe("POST /api/auth/login", () => {
 
   it("con varias organizaciones entra a la última que usó y con el rol que tiene ahí", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(
-      user({ lastOrganizationId: "org-b", memberships: [membership("org-a"), membership("org-b", "GUARD")] })
+      user({ lastOrganizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4"), membership("d087736a-ff3b-443e-8f72-6f1f2d12d25d", "GUARD")] })
     );
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
     expect((await res.json()).home).toBe("/guard");
     const [, token] = (await cookieSet()).mock.calls[0];
-    expect(await verifyToken(token as string)).toMatchObject({ organizationId: "org-b", role: "GUARD" });
+    expect(await verifyToken(token as string)).toMatchObject({ organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", role: "GUARD" });
   });
 
   it("por el enlace de una organización entra a esa y la recuerda", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(
-      user({ lastOrganizationId: "org-b", memberships: [membership("org-a", "ADMIN"), membership("org-b")] })
+      user({ lastOrganizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4", "ADMIN"), membership("d087736a-ff3b-443e-8f72-6f1f2d12d25d")] })
     );
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD, { organizationSlug: "org-a-slug" }));
     expect((await res.json()).home).toBe("/admin");
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "user-1" }, data: { lastOrganizationId: "org-a" } });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" }, data: { lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4" } });
   });
 
   it("si una organización está suspendida entra a otra activa", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(
-      user({ memberships: [membership("org-a", "USER", "SUSPENDED"), membership("org-b")] })
+      user({ memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4", "USER", "SUSPENDED"), membership("d087736a-ff3b-443e-8f72-6f1f2d12d25d")] })
     );
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
     expect(res.status).toBe(200);
     const [, token] = (await cookieSet()).mock.calls[0];
-    expect((await verifyToken(token as string))?.organizationId).toBe("org-b");
+    expect((await verifyToken(token as string))?.organizationId).toBe("d087736a-ff3b-443e-8f72-6f1f2d12d25d");
   });
 });

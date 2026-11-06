@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { jsonError, parseJson, withPlatform } from "@/lib/api";
@@ -32,7 +33,7 @@ const createSchema = z.object({
   name: z.string().min(2),
   displayName: z.string().min(2),
   slug: slugSchema,
-  planId: z.string().min(1),
+  planId: idParam,
   admin: z.object({
     name: z.string().min(2),
     email: z.string().email(),

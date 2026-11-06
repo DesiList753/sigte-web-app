@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { GET } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 
-const vehicleB = { id: "vehicle-b", plate: "BB1111", ownerId: "user-b", organizationId: ORG_B };
+const vehicleB = { id: "e2ffbe0e-d97a-4306-89a2-432649482f6e", plate: "BB1111", ownerId: "2549140f-3853-4bd8-8593-0f68ab627390", organizationId: ORG_B };
 
 async function lookup(query: string, role: "GUARD" | "USER" = "GUARD") {
   return GET(await tenantRequest(`/api/access/lookup?${query}`, { role }), params({}));
@@ -50,9 +50,9 @@ describe("GET /api/access/lookup", () => {
 
   it("sin infracciones en el plan no cuenta infracciones abiertas", async () => {
     vi.mocked(prisma.vehicle.findUnique).mockResolvedValue({
-      id: "v-a",
+      id: "89259b21-7e60-45a7-85df-2da67036b196",
       plate: "AA1111",
-      owner: { id: "u-a", name: "Dueña", email: "d@test.cl", memberships: [] },
+      owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [] },
     } as never);
     const req = await tenantRequest("/api/access/lookup?plate=AA1111", {
       role: "GUARD",
@@ -74,12 +74,12 @@ describe("GET /api/access/lookup", () => {
 
   it("muestra la credencial y el rol del dueño solo en esta organización", async () => {
     vi.mocked(prisma.vehicle.findUnique).mockResolvedValue({
-      id: "v-a",
+      id: "89259b21-7e60-45a7-85df-2da67036b196",
       plate: "AA1111",
-      owner: { id: "u-a", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
+      owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
     } as never);
     const body = await (await lookup("plate=AA1111")).json();
-    expect(body.vehicle.owner).toEqual({ id: "u-a", name: "Dueña", email: "d@test.cl", role: "USER", credentialId: "C-A" });
+    expect(body.vehicle.owner).toEqual({ id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", role: "USER", credentialId: "C-A" });
     const args = vi.mocked(prisma.vehicle.findUnique).mock.calls[0][0] as {
       include: { owner: { select: { memberships: { where: unknown } } } };
     };

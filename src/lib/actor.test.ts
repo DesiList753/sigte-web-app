@@ -17,36 +17,36 @@ describe("loadActor", () => {
     vi.mocked(prisma.membership.findUnique).mockResolvedValue({
       role: "GUARD",
       active: true,
-      user: { id: "persona-1", email: "p@test.cl", name: "Persona" },
+      user: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db", email: "p@test.cl", name: "Persona" },
       organization: { status: "ACTIVE" },
     } as never);
-    const actor = await loadActor("persona-1", "org-b");
+    const actor = await loadActor("1185bc8e-750c-4561-86bc-b2da85fe00db", "d087736a-ff3b-443e-8f72-6f1f2d12d25d");
     expect(prisma.membership.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId_organizationId: { userId: "persona-1", organizationId: "org-b" } } })
+      expect.objectContaining({ where: { userId_organizationId: { userId: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" } } })
     );
-    expect(actor).toMatchObject({ id: "persona-1", role: "GUARD", active: true, organizationId: "org-b" });
+    expect(actor).toMatchObject({ id: "1185bc8e-750c-4561-86bc-b2da85fe00db", role: "GUARD", active: true, organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" });
   });
 
   it("sin membresía en esa organización no hay sesión", async () => {
     vi.mocked(prisma.membership.findUnique).mockResolvedValue(null);
-    expect(await loadActor("persona-1", "org-ajena")).toBeNull();
+    expect(await loadActor("1185bc8e-750c-4561-86bc-b2da85fe00db", "01c85324-28be-49af-893f-2d7466119b96")).toBeNull();
   });
 
   it("sin organización solo VanillaSoft tiene sesión", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
-      id: "root",
+      id: "63a9f0ea-7bb9-4050-896b-649e85481845",
       email: "r@test.cl",
       name: "Root",
       platformAdmin: true,
     } as never);
-    expect(await loadActor("root", null)).toMatchObject({ role: "SUPER_ADMIN", organizationId: null });
+    expect(await loadActor("63a9f0ea-7bb9-4050-896b-649e85481845", null)).toMatchObject({ role: "SUPER_ADMIN", organizationId: null });
 
     vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
-      id: "persona-1",
+      id: "1185bc8e-750c-4561-86bc-b2da85fe00db",
       email: "p@test.cl",
       name: "Persona",
       platformAdmin: false,
     } as never);
-    expect(await loadActor("persona-1", null)).toBeNull();
+    expect(await loadActor("1185bc8e-750c-4561-86bc-b2da85fe00db", null)).toBeNull();
   });
 });

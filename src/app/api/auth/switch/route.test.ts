@@ -24,7 +24,7 @@ async function cookieSet() {
 }
 
 async function switchTo(organizationId: string) {
-  const req = await tenantRequest("/api/auth/switch", { role: "USER", sub: "persona-1" }, { method: "POST", body: { organizationId } });
+  const req = await tenantRequest("/api/auth/switch", { role: "USER", sub: "1185bc8e-750c-4561-86bc-b2da85fe00db" }, { method: "POST", body: { organizationId } });
   return POST(req);
 }
 
@@ -41,15 +41,15 @@ describe("POST /api/auth/switch", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).home).toBe("/guard");
     expect(prisma.membership.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId_organizationId: { userId: "persona-1", organizationId: ORG_B } } })
+      expect.objectContaining({ where: { userId_organizationId: { userId: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: ORG_B } } })
     );
     const [, token] = (await cookieSet()).mock.calls[0];
-    expect(await verifyToken(token as string)).toMatchObject({ sub: "persona-1", organizationId: ORG_B, role: "GUARD" });
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "persona-1" }, data: { lastOrganizationId: ORG_B } });
+    expect(await verifyToken(token as string)).toMatchObject({ sub: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: ORG_B, role: "GUARD" });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db" }, data: { lastOrganizationId: ORG_B } });
   });
 
   it("no deja entrar a una organización a la que la persona no pertenece", async () => {
-    const res = await switchTo("org-ajena");
+    const res = await switchTo("01c85324-28be-49af-893f-2d7466119b96");
     expect(res.status).toBe(404);
     expect(await cookieSet()).not.toHaveBeenCalled();
   });

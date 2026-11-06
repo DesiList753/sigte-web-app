@@ -7,8 +7,8 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     membership: {
       findMany: vi.fn().mockResolvedValue([
-        { role: "ADMIN", credentialId: "A-1", organization: { id: "org-a", slug: "a", displayName: "Org A", status: "ACTIVE" } },
-        { role: "USER", credentialId: null, organization: { id: "org-c", slug: "c", displayName: "Org C", status: "ACTIVE" } },
+        { role: "ADMIN", credentialId: "A-1", organization: { id: "1880a14e-add6-4978-8853-156bf346bda4", slug: "a", displayName: "Org A", status: "ACTIVE" } },
+        { role: "USER", credentialId: null, organization: { id: "40b66312-f779-43ea-86d7-dfceed2e4b05", slug: "c", displayName: "Org C", status: "ACTIVE" } },
       ]),
     },
   },
@@ -31,9 +31,9 @@ describe("GET /api/auth/me", () => {
     const res = await GET(await tenantRequest("/api/auth/me", { role: "ADMIN" }));
     const { user } = await res.json();
     expect(prisma.membership.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "admin-a", active: true } })
+      expect.objectContaining({ where: { userId: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", active: true } })
     );
-    expect(user).toMatchObject({ id: "admin-a", role: "ADMIN", credentialId: "A-1", organization: { id: "org-a" } });
-    expect(user.organizations.map((o: { id: string }) => o.id)).toEqual(["org-a", "org-c"]);
+    expect(user).toMatchObject({ id: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", role: "ADMIN", credentialId: "A-1", organization: { id: "1880a14e-add6-4978-8853-156bf346bda4" } });
+    expect(user.organizations.map((o: { id: string }) => o.id)).toEqual(["1880a14e-add6-4978-8853-156bf346bda4", "40b66312-f779-43ea-86d7-dfceed2e4b05"]);
   });
 });

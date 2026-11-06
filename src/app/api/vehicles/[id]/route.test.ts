@@ -8,8 +8,8 @@ vi.mock("@/lib/prisma", async () => {
     prisma: mockPrismaWithAudit({
       vehicle: {
         findFirst: vi.fn(),
-        update: vi.fn().mockResolvedValue({ id: "vehicle-1" }),
-        delete: vi.fn().mockResolvedValue({ id: "vehicle-1" }),
+        update: vi.fn().mockResolvedValue({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }),
+        delete: vi.fn().mockResolvedValue({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }),
       },
     }),
   };
@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { DELETE, PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 
-const ownedVehicle = { id: "vehicle-1", ownerId: "user-1", plate: "AB1234", organizationId: ORG_A };
+const ownedVehicle = { id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A };
 
 async function callPatch(
   role: "USER" | "GUARD" | "ADMIN",
@@ -27,13 +27,13 @@ async function callPatch(
   body: Record<string, unknown> = { color: "Rojo" },
   organizationId = ORG_A
 ) {
-  const req = await tenantRequest("/api/vehicles/vehicle-1", { role, sub, organizationId }, { method: "PATCH", body });
-  return PATCH(req, params({ id: "vehicle-1" }));
+  const req = await tenantRequest("/api/vehicles/99b5202f-f181-4828-8461-3571f0f67f94", { role, sub, organizationId }, { method: "PATCH", body });
+  return PATCH(req, params({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }));
 }
 
 async function callDelete(role: "USER" | "GUARD" | "ADMIN", sub: string, organizationId = ORG_A) {
-  const req = await tenantRequest("/api/vehicles/vehicle-1", { role, sub, organizationId }, { method: "DELETE" });
-  return DELETE(req, params({ id: "vehicle-1" }));
+  const req = await tenantRequest("/api/vehicles/99b5202f-f181-4828-8461-3571f0f67f94", { role, sub, organizationId }, { method: "DELETE" });
+  return DELETE(req, params({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }));
 }
 
 describe("PATCH /api/vehicles/[id]", () => {
@@ -43,7 +43,7 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("permite al dueño editar su propio vehículo", async () => {
-    const res = await callPatch("USER", "user-1");
+    const res = await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
   });
 
@@ -53,7 +53,7 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("un USER no puede cambiar la autorización de su vehículo", async () => {
-    const res = await callPatch("USER", "user-1", { authorized: true });
+    const res = await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", { authorized: true });
     expect(res.status).toBe(403);
     expect(prisma.vehicle.update).not.toHaveBeenCalled();
   });
@@ -64,14 +64,14 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("permite a ADMIN editar cualquier vehículo de su organización", async () => {
-    const res = await callPatch("ADMIN", "admin-1");
+    const res = await callPatch("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85");
     expect(res.status).toBe(200);
   });
 
   it("un ADMIN de otra organización no puede editar el vehículo", async () => {
     const res = await callPatch("ADMIN", "admin-b", { authorized: true }, ORG_B);
     expect(res.status).toBe(404);
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "vehicle-1", organizationId: ORG_B } });
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B } });
     expect(prisma.vehicle.update).not.toHaveBeenCalled();
   });
 });
@@ -83,7 +83,7 @@ describe("DELETE /api/vehicles/[id]", () => {
   });
 
   it("permite al dueño eliminar su propio vehículo", async () => {
-    const res = await callDelete("USER", "user-1");
+    const res = await callDelete("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
   });
 
@@ -93,7 +93,7 @@ describe("DELETE /api/vehicles/[id]", () => {
   });
 
   it("permite a ADMIN eliminar cualquier vehículo de su organización", async () => {
-    const res = await callDelete("ADMIN", "admin-1");
+    const res = await callDelete("ADMIN", "f6a3266e-ad53-4628-8b1b-126064854c85");
     expect(res.status).toBe(200);
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "DELETE", "VEHICLE"));
   });

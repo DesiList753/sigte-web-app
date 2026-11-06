@@ -13,7 +13,7 @@ vi.mock("@/lib/prisma", async () => {
       user: {
         findUnique: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockImplementation(({ data }) =>
-          Promise.resolve({ id: "new-user", email: data.email, name: data.name })
+          Promise.resolve({ id: "9b45b481-b6f3-4d01-8149-4e33c3d877e2", email: data.email, name: data.name })
         ),
         update: vi.fn().mockImplementation(({ where }) =>
           Promise.resolve({ id: where.id, email: "persona@test.cl", name: "Persona" })
@@ -35,7 +35,7 @@ import { verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
 
 const ORG = {
-  id: "org-a",
+  id: "1880a14e-add6-4978-8853-156bf346bda4",
   status: "ACTIVE",
   selfRegistration: true,
   registrationForm: "ACADEMIC",
@@ -73,7 +73,7 @@ function request(body: Record<string, unknown>) {
 
 async function existingPerson(overrides: Record<string, unknown> = {}) {
   return {
-    id: "persona-1",
+    id: "1185bc8e-750c-4561-86bc-b2da85fe00db",
     passwordHash: await hashPassword(student.password),
     platformAdmin: false,
     rut: null,
@@ -97,20 +97,20 @@ describe("POST /api/auth/register", () => {
   });
 
   it("crea a la persona y su membresía en la organización del slug aunque el envío diga otra", async () => {
-    const res = await POST(request({ ...student, organizationId: "org-b" }));
+    const res = await POST(request({ ...student, organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" }));
     expect(res.status).toBe(200);
     expect(prisma.organization.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { slug: "org-a-slug" } })
     );
     expect(prisma.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: "alumna@test.cl", rut: "12.345.678-5", lastOrganizationId: "org-a" }),
+      data: expect.objectContaining({ email: "alumna@test.cl", rut: "12.345.678-5", lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4" }),
       select: expect.any(Object),
     });
     expect(prisma.membership.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ userId: "new-user", organizationId: "org-a", role: "USER", career: "Ingeniería" }),
+      data: expect.objectContaining({ userId: "9b45b481-b6f3-4d01-8149-4e33c3d877e2", organizationId: "1880a14e-add6-4978-8853-156bf346bda4", role: "USER", career: "Ingeniería" }),
     });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ organizationId: "org-a", action: "CREATE", entity: "USER", actorId: "new-user" }),
+      data: expect.objectContaining({ organizationId: "1880a14e-add6-4978-8853-156bf346bda4", action: "CREATE", entity: "USER", actorId: "9b45b481-b6f3-4d01-8149-4e33c3d877e2" }),
     });
   });
 
@@ -148,7 +148,7 @@ describe("POST /api/auth/register", () => {
     expect(body.code).toBe("PLAN_LIMIT");
     expect(body.error).toMatch(/máximo de usuarios/);
     expect(prisma.membership.count).toHaveBeenCalledWith({
-      where: { organizationId: "org-a", active: true, role: { in: ["USER", "ADMIN"] } },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, role: { in: ["USER", "ADMIN"] } },
     });
     expect(prisma.membership.create).not.toHaveBeenCalled();
   });
@@ -166,17 +166,17 @@ describe("POST /api/auth/register", () => {
     const res = await POST(request(basic));
     expect(res.status).toBe(200);
     expect(prisma.membership.create).toHaveBeenCalledWith({
-      data: { userId: "new-user", organizationId: "org-a", role: "USER" },
+      data: { userId: "9b45b481-b6f3-4d01-8149-4e33c3d877e2", organizationId: "1880a14e-add6-4978-8853-156bf346bda4", role: "USER" },
     });
   });
 
   it("con el formulario básico no guarda datos académicos aunque vengan en el envío", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ ...ORG, registrationForm: "BASIC" } as never);
-    await POST(request({ ...student, organizationId: "org-b", credentialId: "CRED-1" }));
+    await POST(request({ ...student, organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", credentialId: "CRED-1" }));
     const user = vi.mocked(prisma.user.create).mock.calls[0][0] as { data: Record<string, unknown> };
     const member = vi.mocked(prisma.membership.create).mock.calls[0][0] as { data: Record<string, unknown> };
     expect(user.data.rut).toBeNull();
-    expect(member.data).toEqual({ userId: "new-user", organizationId: "org-a", role: "USER" });
+    expect(member.data).toEqual({ userId: "9b45b481-b6f3-4d01-8149-4e33c3d877e2", organizationId: "1880a14e-add6-4978-8853-156bf346bda4", role: "USER" });
   });
 
   it("una cuenta nueva necesita una contraseña de al menos 8 caracteres", async () => {
@@ -212,16 +212,16 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
     expect((await res.json()).joined).toBe(true);
     expect(prisma.user.create).not.toHaveBeenCalled();
     expect(prisma.membership.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ userId: "persona-1", organizationId: "org-a", role: "USER" }),
+      data: expect.objectContaining({ userId: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: "1880a14e-add6-4978-8853-156bf346bda4", role: "USER" }),
     });
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "persona-1" },
-        data: expect.objectContaining({ lastOrganizationId: "org-a", rut: "12.345.678-5" }),
+        where: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db" },
+        data: expect.objectContaining({ lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4", rut: "12.345.678-5" }),
       })
     );
     const [, token] = vi.mocked((await cookies()).set).mock.calls[0];
-    expect(await verifyToken(token as string)).toMatchObject({ sub: "persona-1", organizationId: "org-a" });
+    expect(await verifyToken(token as string)).toMatchObject({ sub: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: "1880a14e-add6-4978-8853-156bf346bda4" });
   });
 
   it("con una contraseña distinta no se une y cuenta el intento fallido", async () => {
@@ -229,12 +229,12 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
     const res = await POST(request({ ...student, password: "otra-clave-123" }));
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("ACCOUNT_EXISTS");
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "persona-1" }, data: { failedLoginAttempts: 2 } });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db" }, data: { failedLoginAttempts: 2 } });
     expect(prisma.membership.create).not.toHaveBeenCalled();
   });
 
   it("no se une dos veces a la misma organización", async () => {
-    withExisting(await existingPerson({ memberships: [{ id: "mbr-1" }] }));
+    withExisting(await existingPerson({ memberships: [{ id: "e2af390c-8358-412e-8f9f-6a27d4d65498" }] }));
     const res = await POST(request(student));
     expect(res.status).toBe(409);
     expect(prisma.membership.create).not.toHaveBeenCalled();

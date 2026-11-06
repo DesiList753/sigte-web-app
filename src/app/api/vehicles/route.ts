@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { auditData } from "@/lib/audit";
 import { ownerSelect, withFlatOwner } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
+import { isUuid } from "@/lib/ids";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
@@ -13,6 +15,7 @@ export const GET = withTenant(async (req, { session }) => {
   const plate = url.searchParams.get("plate")?.toUpperCase().trim();
   const inside = url.searchParams.get("inside") === "true";
   const blockId = url.searchParams.get("blockId");
+  if (blockId && !isUuid(blockId)) return jsonError(400, "Identificador inválido");
 
   const where: Prisma.VehicleWhereInput = { organizationId: session.organizationId };
   if (session.role === "USER") where.ownerId = session.sub;
@@ -48,7 +51,7 @@ const createSchema = z.object({
   make: z.string().optional(),
   model: z.string().optional(),
   color: z.string().optional(),
-  ownerId: z.string().optional(),
+  ownerId: idParam.optional(),
   authorized: z.boolean().optional(),
 });
 

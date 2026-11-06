@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", async () => {
     prisma: mockPrismaWithAudit({
       infraction: {
         findFirst: vi.fn(),
-        update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "inf-1", ...data })),
+        update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44", ...data })),
       },
     }),
   };
@@ -19,8 +19,8 @@ import { PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 
 const openInfraction = {
-  id: "inf-1",
-  userId: "user-1",
+  id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44",
+  userId: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
   status: "OPEN",
   organizationId: ORG_A,
   vehicle: { plate: "AB1234" },
@@ -32,8 +32,8 @@ async function callPatch(
   body: Record<string, unknown>,
   organizationId = ORG_A
 ) {
-  const req = await tenantRequest("/api/infractions/inf-1", { role, sub, organizationId }, { method: "PATCH", body });
-  return PATCH(req, params({ id: "inf-1" }));
+  const req = await tenantRequest("/api/infractions/9daed04d-4ac0-41cd-820a-92f0d8f99d44", { role, sub, organizationId }, { method: "PATCH", body });
+  return PATCH(req, params({ id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44" }));
 }
 
 describe("PATCH /api/infractions/[id]", () => {
@@ -43,7 +43,7 @@ describe("PATCH /api/infractions/[id]", () => {
   });
 
   it("permite al dueño reconocer su propia infracción abierta", async () => {
-    const res = await callPatch("USER", "user-1", { status: "ACKNOWLEDGED" });
+    const res = await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", { status: "ACKNOWLEDGED" });
     expect(res.status).toBe(200);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
@@ -54,7 +54,7 @@ describe("PATCH /api/infractions/[id]", () => {
   });
 
   it("rechaza que un USER intente resolver (solo puede reconocer)", async () => {
-    const res = await callPatch("USER", "user-1", { status: "RESOLVED" });
+    const res = await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", { status: "RESOLVED" });
     expect(res.status).toBe(403);
   });
 
@@ -62,7 +62,7 @@ describe("PATCH /api/infractions/[id]", () => {
     const res = await callPatch("GUARD", "guard-1", { status: "RESOLVED", resolution: "pagó la multa" });
     expect(res.status).toBe(200);
     expect(prisma.infraction.update).toHaveBeenCalledWith({
-      where: { id: "inf-1" },
+      where: { id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44" },
       data: expect.objectContaining({
         status: "RESOLVED",
         resolvedById: "guard-1",
@@ -76,7 +76,7 @@ describe("PATCH /api/infractions/[id]", () => {
     const res = await callPatch("ADMIN", "admin-b", { status: "DISMISSED" }, ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.infraction.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "inf-1", organizationId: ORG_B } })
+      expect.objectContaining({ where: { id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44", organizationId: ORG_B } })
     );
     expect(prisma.infraction.update).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();

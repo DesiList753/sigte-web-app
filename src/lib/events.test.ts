@@ -75,21 +75,21 @@ describe("resolveAudienceUserIds", () => {
       membership: { findMany: vi.fn() },
       vehicle: {
         findMany: vi.fn().mockResolvedValue([
-          { ownerId: "u1" },
-          { ownerId: "u2" },
-          { ownerId: "u1" },
+          { ownerId: "e4774cdd-a079-4f86-814e-8b9140bb6db4" },
+          { ownerId: "270c1b08-4f3f-446e-8578-7075158d9c53" },
+          { ownerId: "e4774cdd-a079-4f86-814e-8b9140bb6db4" },
         ]),
       },
     };
     const ids = await resolveAudienceUserIds(
       db as never,
-      "org-a",
+      "1880a14e-add6-4978-8853-156bf346bda4",
       "AFFECTED_VEHICLES",
       ["b1", "b2"]
     );
-    expect(ids).toEqual(["u1", "u2"]);
+    expect(ids).toEqual(["e4774cdd-a079-4f86-814e-8b9140bb6db4", "270c1b08-4f3f-446e-8578-7075158d9c53"]);
     expect(db.vehicle.findMany).toHaveBeenCalledWith({
-      where: { organizationId: "org-a", currentBlockId: { in: ["b1", "b2"] } },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", currentBlockId: { in: ["b1", "b2"] } },
       select: { ownerId: true },
     });
     expect(db.membership.findMany).not.toHaveBeenCalled();
@@ -97,13 +97,13 @@ describe("resolveAudienceUserIds", () => {
 
   it("para USERS filtra membresías activas con rol USER de la organización", async () => {
     const db = {
-      membership: { findMany: vi.fn().mockResolvedValue([{ userId: "u1" }]) },
+      membership: { findMany: vi.fn().mockResolvedValue([{ userId: "e4774cdd-a079-4f86-814e-8b9140bb6db4" }]) },
       vehicle: { findMany: vi.fn() },
     };
-    const ids = await resolveAudienceUserIds(db as never, "org-a", "USERS", []);
-    expect(ids).toEqual(["u1"]);
+    const ids = await resolveAudienceUserIds(db as never, "1880a14e-add6-4978-8853-156bf346bda4", "USERS", []);
+    expect(ids).toEqual(["e4774cdd-a079-4f86-814e-8b9140bb6db4"]);
     expect(db.membership.findMany).toHaveBeenCalledWith({
-      where: { organizationId: "org-a", active: true, role: "USER" },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, role: "USER" },
       select: { userId: true },
     });
   });

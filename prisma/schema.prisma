@@ -85,7 +85,7 @@ enum NotificationKind {
 }
 
 model Plan {
-  id          String        @id @default(cuid())
+  id          String        @id @default(uuid()) @db.Uuid
   code        String        @unique
   name        String
   maxUsers    Int?
@@ -100,19 +100,19 @@ model Plan {
 }
 
 model Organization {
-  id                  String             @id @default(cuid())
+  id                  String             @id @default(uuid()) @db.Uuid
   slug                String             @unique
   name                String
   displayName         String
   logoUrl             String?
   brandColor          String?
   status              OrganizationStatus @default(ACTIVE)
-  planId              String
+  planId              String             @db.Uuid
   plan                Plan               @relation(fields: [planId], references: [id])
   registrationForm    RegistrationForm   @default(BASIC)
   selfRegistration    Boolean            @default(true)
   allowedEmailDomains String[]           @default([])
-  defaultBlockId      String?            @unique
+  defaultBlockId      String?            @unique @db.Uuid
   defaultBlock        ParkingBlock?      @relation("DefaultBlock", fields: [defaultBlockId], references: [id], onDelete: Restrict)
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
@@ -128,14 +128,14 @@ model Organization {
 }
 
 model User {
-  id                  String    @id @default(cuid())
+  id                  String    @id @default(uuid()) @db.Uuid
   email               String    @unique
   passwordHash        String
   name                String
   platformAdmin       Boolean   @default(false)
   phone               String?
   rut                 String?   @unique
-  lastOrganizationId  String?
+  lastOrganizationId  String?   @db.Uuid
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
   createdAt           DateTime  @default(now())
@@ -155,8 +155,8 @@ model User {
 }
 
 model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash String    @unique
   expiresAt DateTime
@@ -167,10 +167,10 @@ model PasswordResetToken {
 }
 
 model Membership {
-  id                 String       @id @default(cuid())
-  userId             String
+  id                 String       @id @default(uuid()) @db.Uuid
+  userId             String       @db.Uuid
   user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organizationId     String
+  organizationId     String       @db.Uuid
   organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   role               Role
   active             Boolean      @default(true)
@@ -189,22 +189,22 @@ model Membership {
 }
 
 model Vehicle {
-  id             String       @id @default(cuid())
-  organizationId String
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
   organization   Organization @relation(fields: [organizationId], references: [id])
   plate          String
   make           String?
   model          String?
   color          String?
   authorized     Boolean      @default(true)
-  ownerId        String
+  ownerId        String       @db.Uuid
   owner          User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   accessLogs     AccessLog[]
   infractions    Infraction[]
-  currentBlockId String?
+  currentBlockId String?       @db.Uuid
   currentBlock   ParkingBlock? @relation(fields: [currentBlockId], references: [id])
 
   @@unique([organizationId, plate])
@@ -212,8 +212,8 @@ model Vehicle {
 }
 
 model ParkingBlock {
-  id             String       @id @default(cuid())
-  organizationId String
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
   organization   Organization @relation("OrganizationBlocks", fields: [organizationId], references: [id])
   name           String
   description    String?
@@ -231,10 +231,10 @@ model ParkingBlock {
 }
 
 model ParkingEvent {
-  id             String        @id @default(cuid())
-  organizationId String
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id])
-  createdById    String?
+  createdById    String?       @db.Uuid
   createdBy      User?         @relation("CreatedEvents", fields: [createdById], references: [id], onDelete: SetNull)
   title          String
   description    String
@@ -256,9 +256,9 @@ model ParkingEvent {
 }
 
 model ParkingEventBlock {
-  eventId    String
+  eventId    String       @db.Uuid
   event      ParkingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  blockId    String
+  blockId    String       @db.Uuid
   block      ParkingBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
   releasedAt DateTime?
 
@@ -279,18 +279,18 @@ enum AccessMethod {
 }
 
 model AccessLog {
-  id             String          @id @default(cuid())
-  organizationId String
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
   organization   Organization    @relation(fields: [organizationId], references: [id])
-  vehicleId      String
+  vehicleId      String          @db.Uuid
   vehicle        Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  userId         String?
+  userId         String?         @db.Uuid
   user           User?           @relation("UserAccess", fields: [userId], references: [id])
-  guardId        String?
+  guardId        String?         @db.Uuid
   guard          User?           @relation("GuardLogs", fields: [guardId], references: [id])
   method         AccessMethod
   direction      AccessDirection
-  blockId        String?
+  blockId        String?         @db.Uuid
   block          ParkingBlock?   @relation(fields: [blockId], references: [id])
   timestamp      DateTime        @default(now())
   authorized     Boolean         @default(true)
@@ -318,14 +318,14 @@ enum InfractionStatus {
 }
 
 model Infraction {
-  id             String           @id @default(cuid())
-  organizationId String
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
   organization   Organization     @relation(fields: [organizationId], references: [id])
-  vehicleId      String
+  vehicleId      String           @db.Uuid
   vehicle        Vehicle          @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  userId         String?
+  userId         String?          @db.Uuid
   user           User?            @relation("UserInfractions", fields: [userId], references: [id])
-  guardId        String
+  guardId        String           @db.Uuid
   guard          User             @relation("GuardInfractions", fields: [guardId], references: [id])
   type           InfractionType
   description    String
@@ -333,7 +333,7 @@ model Infraction {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  resolvedById String?
+  resolvedById String?   @db.Uuid
   resolvedBy   User?     @relation("ResolvedInfractions", fields: [resolvedById], references: [id])
   resolvedAt   DateTime?
   resolution   String?
@@ -344,12 +344,12 @@ model Infraction {
 }
 
 model Notification {
-  id             String           @id @default(cuid())
-  organizationId String
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
   organization   Organization     @relation(fields: [organizationId], references: [id])
-  userId         String
+  userId         String           @db.Uuid
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  eventId        String?
+  eventId        String?          @db.Uuid
   event          ParkingEvent?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
   kind           NotificationKind @default(SYSTEM)
   title          String
@@ -362,10 +362,10 @@ model Notification {
 }
 
 model AuditLog {
-  id             String        @id @default(cuid())
-  organizationId String?
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @db.Uuid
   organization   Organization? @relation(fields: [organizationId], references: [id])
-  actorId        String?
+  actorId        String?       @db.Uuid
   actor          User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
   actorName      String
   action         AuditAction

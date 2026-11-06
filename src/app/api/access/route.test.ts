@@ -2,12 +2,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { signQrToken } from "@/lib/qr";
 
 const mockVehicle = {
-  id: "vehicle-1",
+  id: "99b5202f-f181-4828-8461-3571f0f67f94",
   plate: "AB1234",
-  ownerId: "user-1",
+  ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
   authorized: true,
   currentBlockId: null,
-  organizationId: "org-a",
+  organizationId: "1880a14e-add6-4978-8853-156bf346bda4",
 };
 
 vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
@@ -23,7 +23,7 @@ vi.mock("@/lib/prisma", () => ({
     user: { findUnique: vi.fn() },
     accessLog: {
       findMany: vi.fn().mockResolvedValue([]),
-      create: vi.fn().mockResolvedValue({ id: "log-1", block: null }),
+      create: vi.fn().mockResolvedValue({ id: "91fcf87b-fa1d-4d34-8961-89c136ac203b", block: null }),
     },
     parkingBlock: { findFirst: vi.fn() },
     parkingEvent: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -61,9 +61,9 @@ describe("GET /api/access", () => {
   });
 
   it("a un USER además lo limita a sus vehículos", async () => {
-    await GET(await tenantRequest("/api/access", { role: "USER", sub: "user-1" }), params({}));
+    await GET(await tenantRequest("/api/access", { role: "USER", sub: "d6d77053-92bc-4af6-8332-8bea8c4c6904" }), params({}));
     expect(prisma.accessLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: ORG_A, vehicle: { ownerId: "user-1" } } })
+      expect.objectContaining({ where: { organizationId: ORG_A, vehicle: { ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904" } } })
     );
   });
 });
@@ -124,7 +124,7 @@ describe("POST /api/access", () => {
   it("un USER no puede registrar accesos", async () => {
     const req = await tenantRequest(
       "/api/access",
-      { role: "USER", sub: "user-1" },
+      { role: "USER", sub: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
       { method: "POST", body: { plate: "AB1234", method: "PLATE", direction: "IN" } }
     );
     const res = await POST(req, params({}));
@@ -142,11 +142,11 @@ describe("POST /api/access", () => {
 
   it("rechaza un bloque de otra organización", async () => {
     vi.mocked(prisma.parkingBlock.findFirst).mockImplementation(
-      onlyInOrg(ORG_B, { id: "block-b", name: "B", capacity: 10 })
+      onlyInOrg(ORG_B, { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", name: "B", capacity: 10 })
     );
-    const res = await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "block-b" });
+    const res = await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "39b6ec31-e578-4e19-8862-3eb7ef5ab984" });
     expect(res.status).toBe(404);
-    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "block-b", organizationId: ORG_A } });
+    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", organizationId: ORG_A } });
     expect(prisma.accessLog.create).not.toHaveBeenCalled();
   });
 
@@ -162,9 +162,9 @@ describe("POST /api/access", () => {
   });
 
   it("usa el bloque por defecto de su propia organización", async () => {
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ defaultBlockId: "default-a" } as never);
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ defaultBlockId: "447fa698-12bc-4edc-84af-0e599e9aad7d" } as never);
     vi.mocked(prisma.parkingBlock.findFirst).mockImplementation(
-      onlyInOrg(ORG_A, { id: "default-a", name: "No definido", capacity: 100 })
+      onlyInOrg(ORG_A, { id: "447fa698-12bc-4edc-84af-0e599e9aad7d", name: "No definido", capacity: 100 })
     );
     const res = await post({ plate: "AB1234", method: "PLATE", direction: "IN" });
     expect(res.status).toBe(201);
@@ -174,40 +174,40 @@ describe("POST /api/access", () => {
     });
     expect(prisma.vehicle.update).toHaveBeenCalledWith({
       where: { id: mockVehicle.id },
-      data: { currentBlockId: "default-a" },
+      data: { currentBlockId: "447fa698-12bc-4edc-84af-0e599e9aad7d" },
     });
   });
 
   it("impide el ingreso si el bloque está desactivado o cerrado por un evento activo, pero permite la salida", async () => {
     vi.mocked(prisma.parkingBlock.findFirst).mockImplementation(
-      onlyInOrg(ORG_A, { id: "block-1", name: "Estacionamiento 1", capacity: 50, active: true })
+      onlyInOrg(ORG_A, { id: "087eae96-bca8-48ba-8273-75a46cb19193", name: "Estacionamiento 1", capacity: 50, active: true })
     );
     vi.mocked(prisma.parkingEvent.findFirst).mockResolvedValueOnce({
-      id: "ev-1",
+      id: "203d46f7-ec75-4e52-8fc0-289ae8ae8f9d",
       title: "Urgencia eléctrica",
       kind: "EMERGENCY",
       endsAt: null,
     } as never);
 
-    const denied = await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "block-1" });
+    const denied = await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "087eae96-bca8-48ba-8273-75a46cb19193" });
     expect(denied.status).toBe(409);
     expect((await denied.json()).error).toMatch(/Urgencia eléctrica/);
     expect(prisma.accessLog.create).not.toHaveBeenCalled();
 
-    const exitRes = await post({ plate: "AB1234", method: "PLATE", direction: "OUT", blockId: "block-1" });
+    const exitRes = await post({ plate: "AB1234", method: "PLATE", direction: "OUT", blockId: "087eae96-bca8-48ba-8273-75a46cb19193" });
     expect(exitRes.status).toBe(201);
   });
 
   it("solo considera bloques del evento que siguen cerrados, de su organización", async () => {
     vi.mocked(prisma.parkingBlock.findFirst).mockImplementation(
-      onlyInOrg(ORG_A, { id: "block-1", name: "Estacionamiento 1", capacity: 50, active: true })
+      onlyInOrg(ORG_A, { id: "087eae96-bca8-48ba-8273-75a46cb19193", name: "Estacionamiento 1", capacity: 50, active: true })
     );
-    await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "block-1" });
+    await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "087eae96-bca8-48ba-8273-75a46cb19193" });
     expect(prisma.parkingEvent.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           organizationId: ORG_A,
-          blocks: { some: { blockId: "block-1", releasedAt: null } },
+          blocks: { some: { blockId: "087eae96-bca8-48ba-8273-75a46cb19193", releasedAt: null } },
         }),
       })
     );

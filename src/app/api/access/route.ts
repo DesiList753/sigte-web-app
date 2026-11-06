@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { memberByCredential } from "@/lib/members";
@@ -56,12 +57,12 @@ export const GET = withTenant(async (req, { session }) => {
 
 const logSchema = z.object({
   plate: z.string().optional(),
-  vehicleId: z.string().optional(),
+  vehicleId: idParam.optional(),
   qrToken: z.string().optional(),
   credentialId: z.string().optional(),
   method: z.enum(["PLATE", "QR", "CARD", "MANUAL"]),
   direction: z.enum(["IN", "OUT"]),
-  blockId: z.string().optional(),
+  blockId: idParam.optional(),
   note: z.string().optional(),
 });
 

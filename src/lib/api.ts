@@ -9,6 +9,7 @@ import {
   type TenantSession,
 } from "./auth";
 import { featureBlock, type PlanBlock } from "./plan";
+import { invalidIdParam } from "./ids";
 
 export type TenantHandler<T = unknown> = (
   req: NextRequest,
@@ -40,6 +41,7 @@ export function withTenant<T = Record<string, never>>(
     const blocked = opts?.feature ? featureBlock(session.plan, opts.feature) : null;
     if (blocked) return planError(blocked);
     const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
+    if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
     return handler(req, { session, params: resolvedParams });
   };
 }
@@ -54,6 +56,7 @@ export function withPlatform<T = Record<string, never>>(handler: PlatformHandler
     if (!actor) return jsonError(401, "No autenticado");
     if (actor.role !== "SUPER_ADMIN") return jsonError(403, "Acceso denegado");
     const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
+    if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
     return handler(req, {
       session: { sub: actor.id, email: actor.email, name: actor.name },
       params: resolvedParams,

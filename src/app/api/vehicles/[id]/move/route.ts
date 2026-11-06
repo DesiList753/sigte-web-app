@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { findBlockingEventForBlock } from "@/lib/events";
 
 const moveSchema = z.object({
-  blockId: z.string().min(1),
+  blockId: idParam,
 });
 
 export const POST = withTenant<{ id: string }>(

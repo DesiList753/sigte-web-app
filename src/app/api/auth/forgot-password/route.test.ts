@@ -42,7 +42,7 @@ describe("POST /api/auth/forgot-password", () => {
   });
 
   it("crea un token y envía el correo si el usuario existe y no superó el límite", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "user-1", email: "u@organizacion.cl" } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "d6d77053-92bc-4af6-8332-8bea8c4c6904", email: "u@organizacion.cl" } as never);
     vi.mocked(prisma.passwordResetToken.count).mockResolvedValue(0);
 
     await POST(request("u@organizacion.cl"));
@@ -52,7 +52,7 @@ describe("POST /api/auth/forgot-password", () => {
   });
 
   it("no crea un nuevo token ni envía correo si ya se pidieron 3+ en la ventana de 15 min", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "user-1", email: "u@organizacion.cl" } as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "d6d77053-92bc-4af6-8332-8bea8c4c6904", email: "u@organizacion.cl" } as never);
     vi.mocked(prisma.passwordResetToken.count).mockResolvedValue(3);
 
     const res = await POST(request("u@organizacion.cl"));

@@ -21,8 +21,8 @@ describe("GET /api/platform/audit", () => {
   });
 
   it("puede filtrar por organización", async () => {
-    await GET(await platformRequest("/api/platform/audit?organizationId=org-b"), params({}));
-    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-b" } }));
+    await GET(await platformRequest("/api/platform/audit?organizationId=d087736a-ff3b-443e-8f72-6f1f2d12d25d"), params({}));
+    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" } }));
   });
 
   it("un ADMIN de organización no puede ver el registro global", async () => {

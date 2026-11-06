@@ -13,12 +13,12 @@ import { prisma } from "@/lib/prisma";
 import { GET } from "./route";
 import { ORG_A, ORG_B, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 
-const ownedVehicle = { id: "vehicle-1", ownerId: "user-1", plate: "AB1234", organizationId: ORG_A };
+const ownedVehicle = { id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A };
 
 async function callGet(
   role: "USER" | "GUARD" | "ADMIN",
   sub: string,
-  vehicleId = "vehicle-1",
+  vehicleId = "99b5202f-f181-4828-8461-3571f0f67f94",
   organizationId = ORG_A
 ) {
   const req = await tenantRequest(`/api/qr?vehicleId=${vehicleId}`, { role, sub, organizationId });
@@ -32,13 +32,13 @@ describe("GET /api/qr", () => {
   });
 
   it("genera un QR firmado y valido para el dueño del vehiculo", async () => {
-    const res = await callGet("USER", "user-1");
+    const res = await callGet("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.vehicle.plate).toBe("AB1234");
 
     const verified = verifyQrToken(body.token);
-    expect(verified).toEqual({ ok: true, vehicleId: "vehicle-1", issuedAt: body.issuedAt });
+    expect(verified).toEqual({ ok: true, vehicleId: "99b5202f-f181-4828-8461-3571f0f67f94", issuedAt: body.issuedAt });
   });
 
   it("rechaza a un USER que no es el dueño del vehiculo", async () => {
@@ -52,15 +52,15 @@ describe("GET /api/qr", () => {
   });
 
   it("un GUARD de otra organización no puede generar el QR", async () => {
-    const res = await callGet("GUARD", "guard-b", "vehicle-1", ORG_B);
+    const res = await callGet("GUARD", "ab591e7f-d4b1-4a35-87d3-3ecc1609227c", "99b5202f-f181-4828-8461-3571f0f67f94", ORG_B);
     expect(res.status).toBe(404);
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "vehicle-1", organizationId: ORG_B } });
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B } });
   });
 
   it("no genera QR si el plan no incluye QR", async () => {
-    const req = await tenantRequest("/api/qr?vehicleId=vehicle-1", {
+    const req = await tenantRequest("/api/qr?vehicleId=99b5202f-f181-4828-8461-3571f0f67f94", {
       role: "USER",
-      sub: "user-1",
+      sub: "d6d77053-92bc-4af6-8332-8bea8c4c6904",
       plan: { name: "Básico", features: [] },
     });
     const res = await GET(req, params({}));
@@ -71,7 +71,7 @@ describe("GET /api/qr", () => {
 
   it("responde 404 si el vehiculo no existe", async () => {
     vi.mocked(prisma.vehicle.findFirst).mockResolvedValue(null);
-    const res = await callGet("USER", "user-1", "vehicle-inexistente");
+    const res = await callGet("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", "29bd62a1-bed7-46e3-87b5-1dabcb8eb342");
     expect(res.status).toBe(404);
   });
 });

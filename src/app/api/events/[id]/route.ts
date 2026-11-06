@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { idParam } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { auditData } from "@/lib/audit";
@@ -10,7 +11,7 @@ const updateEventSchema = z.object({
   description: z.string().trim().min(3).max(1000).optional(),
   kind: z.enum(["EVENT", "EMERGENCY", "MAINTENANCE", "NOTICE"]).optional(),
   status: z.enum(["ACTIVE", "ENDED", "CANCELLED"]).optional(),
-  blockIds: z.array(z.string().min(1)).optional(),
+  blockIds: z.array(idParam).optional(),
   disableEntry: z.boolean().optional(),
   showBanner: z.boolean().optional(),
   startsAt: z.string().datetime().optional(),

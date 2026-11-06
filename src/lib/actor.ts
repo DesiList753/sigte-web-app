@@ -1,5 +1,6 @@
 import type { Role } from "@prisma/client";
 import { prisma } from "./prisma";
+import { isUuid } from "./ids";
 
 const organizationSelect = {
   status: true,
@@ -21,6 +22,9 @@ const organizationSelect = {
 } as const;
 
 export async function loadActor(id: string, organizationId: string | null) {
+  // Sesiones emitidas antes de la migración a UUID (sub = cuid) quedan inválidas
+  // sin llegar a Prisma, que rechazaría el valor con P2023 (500).
+  if (!isUuid(id) || (organizationId !== null && !isUuid(organizationId))) return null;
   if (!organizationId) {
     const user = await prisma.user.findUnique({
       where: { id },

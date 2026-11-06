@@ -79,7 +79,7 @@ describe("PATCH /api/organization", () => {
   });
 
   it("no deja cambiar el slug, el nombre legal, el plan ni el estado", async () => {
-    const res = await patch({ slug: "otro", name: "Otra legal", planId: "plan_institucional", status: "SUSPENDED" });
+    const res = await patch({ slug: "1c6bcd4e-2b7b-4759-83d5-2207f63dbaa2", name: "Otra legal", planId: "66d80e07-ad58-4b49-85d6-4baa40330dc3", status: "SUSPENDED" });
     expect(res.status).toBe(200);
     expect(prisma.organization.update).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();

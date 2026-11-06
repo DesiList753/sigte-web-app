@@ -24,7 +24,7 @@ describe("withTenant", () => {
   });
 
   it("ya no acepta la sesión enviada como Bearer", async () => {
-    const token = await signToken({ sub: "admin-a", email: "admin-a@test.cl", role: "ADMIN", name: "admin-a", organizationId: ORG_A });
+    const token = await signToken({ sub: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", email: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb@test.cl", role: "ADMIN", name: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", organizationId: ORG_A });
     const req = new NextRequest("http://localhost/x", { headers: { authorization: `Bearer ${token}` } });
     const res = await withTenant(handler)(req, params({}));
     expect(res.status).toBe(401);
@@ -36,9 +36,9 @@ describe("withTenant", () => {
     const res = await withTenant(handler)(await tenantRequest("/x", { role: "ADMIN" }), params({}));
     expect(res.status).toBe(200);
     expect((await res.json()).session).toEqual({
-      sub: "admin-a",
-      email: "admin-a@test.cl",
-      name: "admin-a",
+      sub: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb",
+      email: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb@test.cl",
+      name: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb",
       role: "ADMIN",
       organizationId: ORG_A,
       organization: ORG_BRAND,
@@ -72,9 +72,9 @@ describe("withTenant", () => {
   it("rechaza un token cuyo rol ya no coincide con la base", async () => {
     const req = await tenantRequest("/x", { role: "ADMIN" });
     vi.mocked(loadActor).mockResolvedValue({
-      id: "admin-a",
-      email: "admin-a@test.cl",
-      name: "admin-a",
+      id: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb",
+      email: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb@test.cl",
+      name: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb",
       role: "USER",
       active: true,
       organizationId: ORG_A,
@@ -85,9 +85,9 @@ describe("withTenant", () => {
   });
 
   it("rechaza a un SUPER_ADMIN en endpoints de organización", async () => {
-    const token = await signToken({ sub: "root", email: "root@test.cl", role: "SUPER_ADMIN", name: "Root", organizationId: null });
+    const token = await signToken({ sub: "63a9f0ea-7bb9-4050-896b-649e85481845", email: "root@test.cl", role: "SUPER_ADMIN", name: "Root", organizationId: null });
     vi.mocked(loadActor).mockResolvedValue({
-      id: "root",
+      id: "63a9f0ea-7bb9-4050-896b-649e85481845",
       email: "root@test.cl",
       name: "Root",
       role: "SUPER_ADMIN",
@@ -116,7 +116,7 @@ describe("withPlatform", () => {
   it("deja pasar al SUPER_ADMIN", async () => {
     const res = await withPlatform(handler)(await platformRequest("/x"), params({}));
     expect(res.status).toBe(200);
-    expect((await res.json()).session).toEqual({ sub: "root", email: "root@vanillasoft.test", name: "Equipo VanillaSoft" });
+    expect((await res.json()).session).toEqual({ sub: "63a9f0ea-7bb9-4050-896b-649e85481845", email: "root@vanillasoft.test", name: "Equipo VanillaSoft" });
   });
 
   it("rechaza al ADMIN de una organización", async () => {
@@ -128,5 +128,17 @@ describe("withPlatform", () => {
   it("rechaza una petición sin sesión", async () => {
     const res = await withPlatform(handler)(new NextRequest("http://localhost/x"), params({}));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("validación de identificadores (Fase 0)", () => {
+  it("responde 400 si un parámetro de ruta no es UUID, sin llegar al handler", async () => {
+    const handler = vi.fn();
+    const res = await withTenant<{ id: string }>(handler)(
+      await tenantRequest("/x", { role: "ADMIN" }),
+      params({ id: "cl9x0abc0000qwerty" })
+    );
+    expect(res.status).toBe(400);
+    expect(handler).not.toHaveBeenCalled();
   });
 });

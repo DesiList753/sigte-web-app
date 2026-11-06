@@ -10,14 +10,14 @@ vi.mock("@/lib/prisma", async () => {
         findFirst: vi.fn(),
         update: vi.fn().mockImplementation(({ data }) =>
           Promise.resolve({
-            id: "ev-a",
+            id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
             title: "Exposición",
             description: "Feria anual",
             kind: "EVENT",
             status: data.status ?? "ACTIVE",
             startsAt: new Date("2026-10-28T10:00:00Z"),
             endsAt: null,
-            blocks: [{ block: { id: "block-a", name: "Estacionamiento 3" } }],
+            blocks: [{ block: { id: "02d32562-c399-4deb-80ff-95d69b636815", name: "Estacionamiento 3" } }],
             ...data,
           })
         ),
@@ -27,10 +27,10 @@ vi.mock("@/lib/prisma", async () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       parkingBlock: {
-        findMany: vi.fn().mockResolvedValue([{ id: "block-a", name: "Estacionamiento 3" }]),
+        findMany: vi.fn().mockResolvedValue([{ id: "02d32562-c399-4deb-80ff-95d69b636815", name: "Estacionamiento 3" }]),
       },
       membership: {
-        findMany: vi.fn().mockResolvedValue([{ userId: "u-1" }]),
+        findMany: vi.fn().mockResolvedValue([{ userId: "a6048cbd-ca02-4cd4-8376-1171122c6735" }]),
       },
       vehicle: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -47,7 +47,7 @@ import { DELETE, PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 
 const eventA = {
-  id: "ev-a",
+  id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
   organizationId: ORG_A,
   title: "Exposición",
   description: "Feria anual",
@@ -59,7 +59,7 @@ const eventA = {
   startsAt: new Date("2026-10-28T10:00:00Z"),
   endsAt: null,
   endedAt: null,
-  blocks: [{ block: { id: "block-a", name: "Estacionamiento 3" } }],
+  blocks: [{ block: { id: "02d32562-c399-4deb-80ff-95d69b636815", name: "Estacionamiento 3" } }],
 };
 
 describe("PATCH /api/events/[id]", () => {
@@ -70,28 +70,28 @@ describe("PATCH /api/events/[id]", () => {
 
   it("un ADMIN de otra organización no puede editar ni finalizar el evento", async () => {
     const req = await tenantRequest(
-      "/api/events/ev-a",
+      "/api/events/5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
       { role: "ADMIN", organizationId: ORG_B },
       { method: "PATCH", body: { status: "ENDED" } }
     );
-    const res = await PATCH(req, params({ id: "ev-a" }));
+    const res = await PATCH(req, params({ id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b" }));
     expect(res.status).toBe(404);
     expect(prisma.parkingEvent.update).not.toHaveBeenCalled();
   });
 
   it("finaliza el evento, envía aviso de reapertura si se solicita y audita RESOLVE", async () => {
     const req = await tenantRequest(
-      "/api/events/ev-a",
+      "/api/events/5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
       { role: "ADMIN" },
       { method: "PATCH", body: { status: "ENDED", notifyUpdate: true } }
     );
-    const res = await PATCH(req, params({ id: "ev-a" }));
+    const res = await PATCH(req, params({ id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b" }));
     expect(res.status).toBe(200);
     expect(prisma.notification.createMany).toHaveBeenCalledWith({
       data: [
         expect.objectContaining({
           organizationId: ORG_A,
-          userId: "u-1",
+          userId: "a6048cbd-ca02-4cd4-8376-1171122c6735",
           kind: "NOTICE",
         }),
       ],
@@ -108,24 +108,24 @@ describe("DELETE /api/events/[id]", () => {
 
   it("un ADMIN de otra organización no puede eliminar el evento", async () => {
     const req = await tenantRequest(
-      "/api/events/ev-a",
+      "/api/events/5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
       { role: "ADMIN", organizationId: ORG_B },
       { method: "DELETE" }
     );
-    const res = await DELETE(req, params({ id: "ev-a" }));
+    const res = await DELETE(req, params({ id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b" }));
     expect(res.status).toBe(404);
     expect(prisma.parkingEvent.delete).not.toHaveBeenCalled();
   });
 
   it("elimina el evento de su organización y registra auditoría", async () => {
     const req = await tenantRequest(
-      "/api/events/ev-a",
+      "/api/events/5f478dbc-ccc5-4f4f-8afd-681a5a17025b",
       { role: "ADMIN" },
       { method: "DELETE" }
     );
-    const res = await DELETE(req, params({ id: "ev-a" }));
+    const res = await DELETE(req, params({ id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b" }));
     expect(res.status).toBe(200);
-    expect(prisma.parkingEvent.delete).toHaveBeenCalledWith({ where: { id: "ev-a" } });
+    expect(prisma.parkingEvent.delete).toHaveBeenCalledWith({ where: { id: "5f478dbc-ccc5-4f4f-8afd-681a5a17025b" } });
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "DELETE", "EVENT"));
   });
 });
