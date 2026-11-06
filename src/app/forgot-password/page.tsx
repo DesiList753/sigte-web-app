@@ -4,21 +4,31 @@ import Link from "next/link";
 import { useState } from "react";
 import { I } from "@/components/Icon";
 import { Card, ProductBrand } from "@/components/ui-system";
+import { Turnstile, useCaptcha } from "@/components/Turnstile";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const captcha = useCaptcha();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     try {
-      await fetch("/api/auth/forgot-password", {
+      setError(null);
+      const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...captcha.payload }),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        captcha.observe(data);
+        setError(data?.error ?? "No se pudo enviar el enlace");
+        return;
+      }
       setSent(true);
     } finally {
       setLoading(false);
@@ -55,7 +65,9 @@ export default function ForgotPasswordPage() {
                 autoFocus
               />
             </div>
-            <button className="btn primary block" type="submit" disabled={loading || !email}>
+            {error && <div className="field-err">{error}</div>}
+            {captcha.required && <Turnstile key={captcha.key} action="forgot" onToken={captcha.onToken} />}
+            <button className="btn primary block" type="submit" disabled={loading || !email || (captcha.required && !captcha.token)}>
               <I name="login" size={18} /> {loading ? "Enviando…" : "Enviar enlace"}
             </button>
           </form>

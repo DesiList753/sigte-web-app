@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import type { RegistrationForm } from "@prisma/client";
 import { I } from "@/components/Icon";
 import { formatRut, isValidRut } from "@/lib/rut";
+import { Turnstile, useCaptcha } from "@/components/Turnstile";
 
 type UserType = "STAFF" | "STUDENT";
 
@@ -38,6 +39,7 @@ export function RegisterForm({
   const [userType, setUserType] = useState<UserType>("STUDENT");
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
+  const captcha = useCaptcha();
   const [loading, setLoading] = useState(false);
 
   function set<K extends keyof typeof EMPTY>(key: K, value: string) {
@@ -89,10 +91,11 @@ export function RegisterForm({
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload()),
+        body: JSON.stringify({ ...payload(), ...captcha.payload }),
       });
       const data = await res.json();
       if (!res.ok) {
+        captcha.observe(data);
         setError(data.issues?.[0]?.message ?? data.error ?? "No se pudo completar el registro");
         return;
       }
@@ -285,7 +288,8 @@ export function RegisterForm({
           </div>
         )}
 
-        <button className="btn primary block" type="submit" disabled={loading || !canSubmit}>
+        {captcha.required && <Turnstile key={captcha.key} action="register" onToken={captcha.onToken} />}
+        <button className="btn primary block" type="submit" disabled={loading || !canSubmit || (captcha.required && !captcha.token)}>
           <I name="userCheck" size={18} /> {loading ? "Creando…" : "Crear mi cuenta"}
         </button>
 

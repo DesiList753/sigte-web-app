@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { parseJson } from "@/lib/api";
 import { generateResetToken, hashResetToken, RESET_TOKEN_TTL_MS } from "@/lib/passwordReset";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { authFailure, authGate } from "@/lib/auth-gate";
 
-const schema = z.object({ email: z.string().email() });
+const schema = z.object({ email: z.string().email(), turnstileToken: z.string().max(2048).optional() });
 
 const GENERIC_MESSAGE =
   "Si el correo existe en el sistema, te enviamos un enlace para recuperar tu contraseña.";
@@ -18,6 +19,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   const email = parsed.data.email.toLowerCase();
+  const gate = await authGate(req, { action: "forgot", account: email, turnstileToken: parsed.data.turnstileToken });
+  if (!gate.ok) return gate.response;
+  // Cada solicitud cuenta como intento en la SESIÓN: el envío masivo de correos
+  // exige CAPTCHA desde la segunda. No suma en la cuenta: si no, cualquiera
+  // podría bloquear el login de otra persona pidiendo recuperaciones.
+  await authFailure(req, { ...gate.refs, accountRef: undefined }, { reason: "RESET_REQUESTED" });
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (user) {

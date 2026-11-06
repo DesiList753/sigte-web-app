@@ -47,6 +47,7 @@ describe("withTenant", () => {
       organizationId: ORG_A,
       organization: ORG_BRAND,
       plan: FULL_PLAN,
+      sid: expect.any(String),
     });
   });
 

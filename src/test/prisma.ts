@@ -25,6 +25,18 @@ export function mockPrismaWithAudit(models: Record<string, unknown>) {
       ...((models.securityAuditLog as object) ?? {}),
     },
     $executeRaw: vi.fn().mockResolvedValue(1),
+    // Limitador de tasa (Fase 8): por defecto, primer intento en la ventana.
+    $queryRaw: vi.fn(async () => [{ count: 1, windowStart: new Date() }]),
+    rateLimitCounter: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      ...((models.rateLimitCounter as object) ?? {}),
+    },
+    securityEvent: {
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "7d1f3a2b-4c5e-4f6a-8b7c-9d0e1f2a3b4c", ...data })),
+      count: vi.fn().mockResolvedValue(0),
+      ...((models.securityEvent as object) ?? {}),
+    },
   };
   prisma.$transaction = vi.fn((arg: unknown) =>
     typeof arg === "function" ? (arg as (tx: unknown) => unknown)(prisma) : Promise.all(arg as unknown[])

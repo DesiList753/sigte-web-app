@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { I } from "@/components/Icon";
+import { Turnstile, useCaptcha } from "@/components/Turnstile";
 
 function safeNext(next: string | null) {
   return next && /^\/(?![/\\])/.test(next) ? next : null;
@@ -22,6 +23,7 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const captcha = useCaptcha();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,10 +33,11 @@ export function LoginForm({
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, organizationSlug }),
+        body: JSON.stringify({ email, password, organizationSlug, ...captcha.payload }),
       });
       const data = await res.json();
       if (!res.ok) {
+        captcha.observe(data);
         setError(data.error ?? "Credenciales inválidas");
         return;
       }
@@ -80,7 +83,8 @@ export function LoginForm({
         </div>
       )}
 
-      <button className="btn primary lg block" type="submit" disabled={loading || !email || !password}>
+      {captcha.required && <Turnstile key={captcha.key} action="login" onToken={captcha.onToken} />}
+      <button className="btn primary lg block" type="submit" disabled={loading || !email || !password || (captcha.required && !captcha.token)}>
         <I name="login" size={19} /> {loading ? "Ingresando…" : "Ingresar"}
       </button>
 

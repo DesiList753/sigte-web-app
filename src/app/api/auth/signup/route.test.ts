@@ -24,6 +24,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { COOKIE_NAME, verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
+import { anonCookie } from "@/test/tenant";
 
 const tx = {
   organization: { create: vi.fn() },
@@ -46,7 +47,7 @@ const form = {
 function request(body: Record<string, unknown>) {
   return new NextRequest("http://localhost/api/auth/signup", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { cookie: anonCookie(), "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 }

@@ -13,8 +13,9 @@ import { limitBlock } from "@/lib/plan";
 import { formatRut, isValidRut } from "@/lib/rut";
 import { rutData, rutIndexFor } from "@/lib/pii";
 import { maskEmail } from "@/lib/masking";
+import { authFailure, authGate } from "@/lib/auth-gate";
 
-const targetSchema = z.looseObject({ organizationSlug: z.string().min(1) });
+const targetSchema = z.looseObject({ organizationSlug: z.string().min(1), turnstileToken: z.string().max(2048).optional() });
 
 const baseFields = {
   name: z.string().min(2),
@@ -109,6 +110,10 @@ export async function POST(req: NextRequest) {
     return jsonError(400, `Usa un correo de ${org.allowedEmailDomains.join(", ")}`);
   }
 
+  // Fase 8: el registro con una cuenta existente verifica su contraseña, así
+  // que se protege igual que el login.
+  const gate = await authGate(req, { action: "register", account: emailLower, turnstileToken: target.data.turnstileToken });
+  if (!gate.ok) return gate.response;
   const { member, rut } = profileOf(data);
   const existing = await prisma.user.findUnique({
     where: { email: emailLower },
@@ -139,10 +144,11 @@ export async function POST(req: NextRequest) {
           ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
           : { failedLoginAttempts: attempts },
       });
+      const failure = await authFailure(req, gate.refs, { reason: "BAD_PASSWORD" });
       return jsonError(
         409,
         "Ese correo ya tiene cuenta en S.I.G.T.E. Escribe tu contraseña actual para unirte a esta organización.",
-        { code: "ACCOUNT_EXISTS" }
+        { code: "ACCOUNT_EXISTS", captchaRequired: failure.captchaRequired }
       );
     }
     if (existing.memberships.length > 0) return jsonError(409, "Ya perteneces a esta organización. Inicia sesión.");

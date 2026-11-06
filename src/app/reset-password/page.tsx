@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { I } from "@/components/Icon";
 import { Card, ProductBrand } from "@/components/ui-system";
+import { Turnstile, useCaptcha } from "@/components/Turnstile";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -13,6 +14,7 @@ function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const captcha = useCaptcha();
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -28,10 +30,11 @@ function ResetPasswordForm() {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify({ token, password, ...captcha.payload }),
       });
       const data = await res.json();
       if (!res.ok) {
+        captcha.observe(data);
         setError(data.error ?? "No se pudo actualizar la contraseña");
         return;
       }
@@ -93,7 +96,8 @@ function ResetPasswordForm() {
           <I name="alert" size={14} /> {error}
         </div>
       )}
-      <button className="btn primary block" type="submit" disabled={loading || password.length < 8}>
+      {captcha.required && <Turnstile key={captcha.key} action="reset" onToken={captcha.onToken} />}
+      <button className="btn primary block" type="submit" disabled={loading || password.length < 8 || (captcha.required && !captcha.token)}>
         {loading ? "Actualizando…" : "Actualizar contraseña"}
       </button>
     </form>

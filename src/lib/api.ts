@@ -12,6 +12,8 @@ import { featureBlock, type PlanBlock } from "./plan";
 import { invalidIdParam } from "./ids";
 import { securityEventFrom } from "./security-events";
 import type { SessionPayload } from "./jwt";
+import { tenantSessionRef } from "./session-id";
+import { consume, type Tier } from "./rate-limit";
 
 export type TenantHandler<T = unknown> = (
   req: NextRequest,
@@ -27,7 +29,7 @@ export type PlatformHandler<T = unknown> = (
 
 export function withTenant<T = Record<string, never>>(
   handler: TenantHandler<T>,
-  opts?: { roles?: TenantRole[]; feature?: PlanFeature }
+  opts?: { roles?: TenantRole[]; feature?: PlanFeature; rateLimit?: Tier }
 ) {
   return async (req: NextRequest, ctx: { params: Promise<T> }) => {
     const token = await getSessionFromRequest(req);
@@ -53,6 +55,24 @@ export function withTenant<T = Record<string, never>>(
     }
     const blocked = opts?.feature ? featureBlock(session.plan, opts.feature) : null;
     if (blocked) return planError(blocked);
+    // Fase 8: cuota por sesión y tipo de endpoint (el guardia nunca recibe CAPTCHA).
+    if (opts?.rateLimit) {
+      const ref = tenantSessionRef(session);
+      const quota = await consume(opts.rateLimit, ref);
+      if (!quota.allowed) {
+        await securityEventFrom(req, {
+          type: "RATE_LIMITED",
+          organizationId: session.organizationId,
+          userId: session.sub,
+          sessionRef: ref,
+          detail: { tier: opts.rateLimit },
+        });
+        return NextResponse.json(
+          { error: "Demasiadas solicitudes. Espera un momento e intenta de nuevo.", code: "RATE_LIMITED" },
+          { status: 429, headers: { "Retry-After": String(quota.retryAfter) } }
+        );
+      }
+    }
     const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
     if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
     return handler(req, { session, params: resolvedParams });
@@ -65,7 +85,7 @@ function denied(req: NextRequest, type: "RBAC_DENIED" | "TENANT_DENIED", token: 
     type,
     organizationId: token.organizationId,
     userId: token.sub,
-    sessionId: token.sid ?? null,
+    sessionRef: tenantSessionRef(token),
     detail: { reason, method: req.method },
   });
 }

@@ -14,6 +14,7 @@ import { maskName } from "@/lib/masking";
 import { securityEventFrom } from "@/lib/security-events";
 import { isUniqueViolation } from "@/lib/db-errors";
 import type { TenantSession } from "@/lib/auth";
+import { tenantSessionRef } from "@/lib/session-id";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
@@ -131,7 +132,7 @@ export const POST = withTenant(
           type: expired ? "QR_EXPIRED" : "QR_INVALID",
           organizationId,
           userId: session.sub,
-          sessionId: session.sid,
+          sessionRef: tenantSessionRef(session),
           detail: { reason: verified.error },
         });
         return jsonError(422, expired ? "QR expirado (válido por 5 minutos)" : "QR inválido", {
@@ -238,7 +239,7 @@ export const POST = withTenant(
       { status: 201 }
     );
   },
-  { roles: ["GUARD", "ADMIN"] }
+  { roles: ["GUARD", "ADMIN"], rateLimit: "ACCESS" }
 );
 
 /** Reutilización de un QR ya consumido (Fase 6): 409, evento HIGH y aviso si se repite. */
@@ -247,7 +248,7 @@ async function qrReplay(req: NextRequest, session: TenantSession) {
     type: "QR_REPLAY",
     organizationId: session.organizationId,
     userId: session.sub,
-    sessionId: session.sid,
+    sessionRef: tenantSessionRef(session),
   });
   // ≥ 5 reutilizaciones en 5 min desde la misma cuenta de guardia: aviso a los ADMIN.
   const recent = await prisma.securityEvent.count({

@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { COOKIE_NAME, verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
+import { anonCookie } from "@/test/tenant";
 
 async function cookieSet() {
   return vi.mocked((await cookies()).set);
@@ -27,7 +28,7 @@ async function cookieSet() {
 function request(email: string, password: string, extra: Record<string, unknown> = {}) {
   return new NextRequest("http://localhost/api/auth/login", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { cookie: anonCookie(), "content-type": "application/json" },
     body: JSON.stringify({ email, password, ...extra }),
   });
 }
@@ -80,8 +81,8 @@ describe("POST /api/auth/login", () => {
     });
   });
 
-  it("bloquea 15 minutos al llegar al 5to intento fallido", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 4 }));
+  it("bloquea 15 minutos al llegar al 10.º intento fallido (respaldo de la capa de cuenta, Fase 8)", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 9 }));
     await POST(request("u@test.cl", "incorrecta"));
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
@@ -190,5 +191,48 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(200);
     const [, token] = (await cookieSet()).mock.calls[0];
     expect((await verifyToken(token as string))?.organizationId).toBe("d087736a-ff3b-443e-8f72-6f1f2d12d25d");
+  });
+});
+
+describe("POST /api/auth/login — capas del limitador (Fase 8, RT-07)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("sin cookie de sesión emitida por el servidor exige CAPTCHA (descartarla no da intentos gratis)", async () => {
+    const req = new NextRequest("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "u@test.cl", password: CORRECT_PASSWORD }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("X-Captcha-Required")).toBe("true");
+    expect((await res.json()).code).toBe("CAPTCHA_REQUIRED");
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("tras 2 fallos de la cuenta exige CAPTCHA aunque la sesión sea nueva", async () => {
+    vi.mocked(prisma.rateLimitCounter.findUnique).mockImplementation((async (args: { where: { key: string } }) =>
+      args.where.key.startsWith("fail:acct:") ? { key: args.where.key, count: 2, windowStart: new Date(Math.floor(Date.now() / 900_000) * 900_000) } : null) as never);
+    const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CAPTCHA_REQUIRED");
+  });
+
+  it("un correo inexistente responde igual que una clave incorrecta y suma en la capa de cuenta", async () => {
+    vi.mocked(prisma.rateLimitCounter.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    const res = await POST(request("nadie@test.cl", "x"));
+    expect(res.status).toBe(401);
+    expect((await res.json()).error).toBe("Credenciales inválidas");
+    const keys = vi.mocked(prisma.$queryRaw).mock.calls.map((c) => (c as unknown[]).slice(1).join("|"));
+    expect(keys.some((k) => k.includes("fail:acct:"))).toBe(true);
+  });
+
+  it("la cuota AUTH responde 429 con Retry-After", async () => {
+    vi.mocked(prisma.rateLimitCounter.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 11, windowStart: new Date() }] as never);
+    const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 });

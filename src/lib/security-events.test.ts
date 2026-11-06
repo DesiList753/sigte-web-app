@@ -12,7 +12,7 @@ describe("recordSecurityEvent", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("guarda referencias HMAC y nunca el identificador en claro", async () => {
-    await recordSecurityEvent({ type: "AUTH_FAILURE", userId: "u-123", sessionId: "s-1", ip: "10.0.0.1", route: "/api/auth/login" });
+    await recordSecurityEvent({ type: "AUTH_FAILURE", userId: "u-123", sessionRef: "a".repeat(64), ip: "10.0.0.1", route: "/api/auth/login" });
     const data = vi.mocked(prisma.securityEvent.create).mock.calls[0][0].data;
     expect(data.actorRef).toMatch(/^[0-9a-f]{64}$/);
     expect(data.ipRef).toMatch(/^[0-9a-f]{64}$/);

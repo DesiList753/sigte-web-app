@@ -34,6 +34,7 @@ import { hashPassword } from "@/lib/auth";
 import { verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
 import { rutIndexFor } from "@/lib/pii";
+import { anonCookie } from "@/test/tenant";
 
 const ORG = {
   id: "1880a14e-add6-4978-8853-156bf346bda4",
@@ -67,7 +68,7 @@ const student = {
 function request(body: Record<string, unknown>) {
   return new NextRequest("http://localhost/api/auth/register", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { cookie: anonCookie(), "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 }

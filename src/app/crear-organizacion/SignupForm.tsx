@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { I } from "@/components/Icon";
 import { SLUG_PATTERN, slugify } from "@/lib/slug";
+import { Turnstile, useCaptcha } from "@/components/Turnstile";
 
 const EMPTY = { organizationName: "", slug: "", name: "", email: "", password: "", website: "" };
 
@@ -13,6 +14,7 @@ export function SignupForm() {
   const [form, setForm] = useState(EMPTY);
   const [slugTouched, setSlugTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const captcha = useCaptcha();
   const [loading, setLoading] = useState(false);
 
   function set<K extends keyof typeof EMPTY>(key: K, value: string) {
@@ -39,10 +41,11 @@ export function SignupForm() {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, ...captcha.payload }),
       });
       const data = await res.json();
       if (!res.ok) {
+        captcha.observe(data);
         setError(data.issues?.[0]?.message ?? data.error ?? "No se pudo crear la cuenta");
         return;
       }
@@ -148,7 +151,8 @@ export function SignupForm() {
         </div>
       )}
 
-      <button className="btn primary lg block" type="submit" disabled={loading || !canSubmit}>
+      {captcha.required && <Turnstile key={captcha.key} action="signup" onToken={captcha.onToken} />}
+      <button className="btn primary lg block" type="submit" disabled={loading || !canSubmit || (captcha.required && !captcha.token)}>
         {loading ? "Creando cuenta…" : "Crear cuenta"} <I name="arrowRight" size={18} />
       </button>
 

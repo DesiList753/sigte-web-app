@@ -30,8 +30,9 @@ export const SEVERITY: Record<SecurityEventType, SecuritySeverity> = {
 export type SecurityEventInput = {
   type: SecurityEventType;
   organizationId?: string | null;
+  /** Referencia HMAC de la sesión, la misma que usa el limitador (session-id.ts). */
+  sessionRef?: string | null;
   /** Identificadores en claro: se convierten aquí en referencias HMAC y nunca se guardan. */
-  sessionId?: string | null;
   userId?: string | null;
   ip?: string | null;
   route: string;
@@ -56,7 +57,7 @@ export async function recordSecurityEvent(input: SecurityEventInput): Promise<vo
     type: input.type,
     severity,
     organizationId: input.organizationId ?? null,
-    sessionRef: input.sessionId ? pseudonymRef("session", input.sessionId) : null,
+    sessionRef: input.sessionRef ?? null,
     actorRef: input.userId ? pseudonymRef("actor", input.userId) : null,
     ipRef: input.ip ? pseudonymRef("ip", input.ip) : null,
     route: input.route,

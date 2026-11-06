@@ -474,3 +474,15 @@ model UsedNonce {
 
   @@index([expiresAt])
 }
+
+// Contadores del limitador de tasa (Fase 8, RT-07). Todo el estado vive en
+// PostgreSQL: en serverless no hay memoria compartida entre instancias. Las
+// claves son referencias HMAC (sesión, cuenta), nunca la IP.
+model RateLimitCounter {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt])
+}

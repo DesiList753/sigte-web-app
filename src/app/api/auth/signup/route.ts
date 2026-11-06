@@ -8,6 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { SIGNUP_PLAN, createOrganization, slugSchema } from "@/lib/organizations";
 import { maskEmail } from "@/lib/masking";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { authGate } from "@/lib/auth-gate";
 
 const schema = z.object({
   organizationName: z.string().trim().min(2, "Escribe el nombre de la organización").max(120),
@@ -16,6 +17,7 @@ const schema = z.object({
   email: z.string().email("Correo inválido"),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
   website: z.string().optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -25,6 +27,8 @@ export async function POST(req: NextRequest) {
   if (data.website) return jsonError(400, "No se pudo crear la cuenta");
 
   const email = data.email.toLowerCase();
+  const gate = await authGate(req, { action: "signup", account: email, turnstileToken: data.turnstileToken });
+  if (!gate.ok) return gate.response;
   const [slugTaken, emailTaken, plan] = await Promise.all([
     prisma.organization.findUnique({ where: { slug: data.slug }, select: { id: true } }),
     prisma.user.findUnique({ where: { email }, select: { id: true } }),

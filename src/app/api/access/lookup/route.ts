@@ -78,5 +78,5 @@ export const GET = withTenant(
       },
     });
   },
-  { roles: ["GUARD", "ADMIN"] }
+  { roles: ["GUARD", "ADMIN"], rateLimit: "ACCESS" }
 );

@@ -4,6 +4,7 @@ import { tid } from "./ids";
 import type { OrganizationStatus } from "@prisma/client";
 import { loadActor } from "@/lib/actor";
 import { COOKIE_NAME, signToken } from "@/lib/jwt";
+import { ANON_COOKIE, newAnonCookieValue } from "@/lib/session-id";
 import type { TenantRole } from "@/lib/auth";
 import type { PlanInfo } from "@/lib/plan";
 
@@ -107,4 +108,9 @@ export function auditedIn(organizationId: string, action: string, entity: string
   return expect.objectContaining({
     data: expect.objectContaining({ organizationId, action, entity }),
   });
+}
+
+/** Cookie de sesión anónima válida (Fase 8): sin ella, los endpoints de auth exigen CAPTCHA. */
+export function anonCookie(): string {
+  return `${ANON_COOKIE}=${newAnonCookieValue()}`;
 }

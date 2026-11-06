@@ -20,11 +20,12 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma } from "@/lib/prisma";
 import { POST } from "./route";
+import { anonCookie } from "@/test/tenant";
 
 function request(token: string, password: string) {
   return new NextRequest("http://localhost/api/auth/reset-password", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { cookie: anonCookie(), "content-type": "application/json" },
     body: JSON.stringify({ token, password }),
   });
 }

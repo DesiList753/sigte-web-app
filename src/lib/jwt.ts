@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import type { Role } from "@prisma/client";
 import { requireSecret } from "./env";
@@ -19,7 +20,8 @@ export type SessionPayload = {
 };
 
 export async function signToken(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+  // Fase 8: cada inicio de sesión recibe un sid propio para el limitador de tasa.
+  return new SignJWT({ ...payload, sid: payload.sid ?? randomUUID() })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setIssuer(ISSUER)
@@ -37,6 +39,7 @@ export async function verifyToken(token: string): Promise<SessionPayload | null>
       role: payload.role as Role,
       name: payload.name as string,
       organizationId: (payload.organizationId as string | null | undefined) ?? null,
+      sid: typeof payload.sid === "string" ? payload.sid : undefined,
     };
   } catch {
     return null;

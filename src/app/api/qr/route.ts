@@ -38,4 +38,4 @@ export const GET = withTenant(async (req, { session }) => {
     vehicle: { id: vehicle.id, plate: maskedPlateOf(vehicle) },
     expiresAt: expiresAt.getTime(),
   });
-}, { feature: "QR" });
+}, { feature: "QR", rateLimit: "QR" });

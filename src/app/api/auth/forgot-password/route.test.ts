@@ -22,11 +22,12 @@ vi.mock("@/lib/email", () => ({
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { POST } from "./route";
+import { anonCookie } from "@/test/tenant";
 
 function request(email: string) {
   return new NextRequest("http://localhost/api/auth/forgot-password", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { cookie: anonCookie(), "content-type": "application/json" },
     body: JSON.stringify({ email }),
   });
 }

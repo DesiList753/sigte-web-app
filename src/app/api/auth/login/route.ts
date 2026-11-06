@@ -5,18 +5,23 @@ import { homePath, setSessionCookie, verifyPassword } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
 import { LOCK_MS, isLocked, minutesRemaining, shouldLock } from "@/lib/loginPolicy";
+import { authFailure, authGate, authSuccess } from "@/lib/auth-gate";
 
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
   organizationSlug: z.string().min(1).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function POST(req: NextRequest) {
   const parsed = await parseJson(req, schema);
   if (!parsed.ok) return parsed.response;
 
-  const { email, password, organizationSlug } = parsed.data;
+  const { email, password, organizationSlug, turnstileToken } = parsed.data;
+  // Fase 8: cuotas y CAPTCHA por capas (sesión, cuenta y global), sin IP.
+  const gate = await authGate(req, { action: "login", account: email, turnstileToken });
+  if (!gate.ok) return gate.response;
   const user = await prisma.user.findUnique({
     where: { email: email.toLowerCase() },
     select: {
@@ -40,7 +45,11 @@ export async function POST(req: NextRequest) {
     ? (user?.memberships ?? []).filter((m) => m.organization.slug === organizationSlug)
     : (user?.memberships ?? []);
   const platform = !!user?.platformAdmin && !organizationSlug;
-  if (!user || (!platform && memberships.length === 0)) return jsonError(401, "Credenciales inválidas");
+  if (!user || (!platform && memberships.length === 0)) {
+    // Los correos inexistentes también suman en la capa de cuenta: no se revela si existen.
+    const failure = await authFailure(req, gate.refs, { reason: "UNKNOWN_ACCOUNT" });
+    return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
+  }
 
   if (isLocked(user.lockedUntil)) {
     return jsonError(
@@ -58,7 +67,8 @@ export async function POST(req: NextRequest) {
         ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
         : { failedLoginAttempts: attempts },
     });
-    return jsonError(401, "Credenciales inválidas");
+    const failure = await authFailure(req, gate.refs, { reason: "BAD_PASSWORD" });
+    return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
   }
 
   const available = memberships.filter((m) => m.organization.status === "ACTIVE");
@@ -83,6 +93,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  await authSuccess(gate.refs);
   const token = await signToken({ sub: user.id, email: user.email, role, name: user.name, organizationId });
   await setSessionCookie(token);
 
