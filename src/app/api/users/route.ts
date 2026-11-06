@@ -44,7 +44,7 @@ export const GET = withTenant(
             name: true,
             rut: true,
             phone: true,
-            _count: { select: { vehicles: { where: { organizationId } } } },
+            _count: { select: { vehicles: { where: { organizationId, archivedAt: null } } } },
           },
         },
       },

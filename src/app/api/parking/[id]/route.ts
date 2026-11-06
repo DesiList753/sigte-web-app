@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { auditData } from "@/lib/audit";
+import { archivedName } from "@/lib/archive";
 
 const updateSchema = z.object({
   name: z.string().optional(),
@@ -20,7 +21,7 @@ export const PATCH = withTenant<{ id: string }>(
     const organizationId = session.organizationId;
 
     const target = await prisma.parkingBlock.findFirst({
-      where: { id: params.id, organizationId },
+      where: { id: params.id, organizationId, archivedAt: null },
       include: { defaultOf: { select: { id: true } } },
     });
     if (!target) return jsonError(404, "Bloque no encontrado");
@@ -67,7 +68,7 @@ export const DELETE = withTenant<{ id: string }>(
   async (_req, { session, params }) => {
     const organizationId = session.organizationId;
     const [target, org] = await Promise.all([
-      prisma.parkingBlock.findFirst({ where: { id: params.id, organizationId } }),
+      prisma.parkingBlock.findFirst({ where: { id: params.id, organizationId, archivedAt: null } }),
       prisma.organization.findUnique({ where: { id: organizationId }, select: { defaultBlockId: true } }),
     ]);
     if (!target) return jsonError(404, "Bloque no encontrado");
@@ -79,7 +80,12 @@ export const DELETE = withTenant<{ id: string }>(
         where: { organizationId, currentBlockId: target.id },
         data: { currentBlockId: org?.defaultBlockId ?? null },
       }),
-      prisma.parkingBlock.delete({ where: { id: target.id } }),
+      // Borrado lógico (Fase 2, D10): el historial de accesos conserva la referencia
+      // al bloque. El nombre se libera para poder crear otro bloque con el mismo.
+      prisma.parkingBlock.update({
+        where: { id: target.id },
+        data: { archivedAt: new Date(), active: false, name: archivedName(target.name, target.id) },
+      }),
       prisma.auditLog.create({
         data: auditData({
           organizationId,

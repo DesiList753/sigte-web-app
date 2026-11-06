@@ -16,7 +16,7 @@ export const POST = withTenant<{ id: string }>(
     const organizationId = session.organizationId;
 
     const vehicle = await prisma.vehicle.findFirst({
-      where: { id: params.id, organizationId },
+      where: { id: params.id, organizationId, archivedAt: null },
       include: { currentBlock: true },
     });
     if (!vehicle) return jsonError(404, "Vehículo no encontrado");
@@ -24,7 +24,7 @@ export const POST = withTenant<{ id: string }>(
       return jsonError(400, "El vehículo no está dentro del estacionamiento");
 
     const target = await prisma.parkingBlock.findFirst({
-      where: { id: parsed.data.blockId, organizationId },
+      where: { id: parsed.data.blockId, organizationId, archivedAt: null },
     });
     if (!target) return jsonError(404, "Bloque destino no encontrado");
 

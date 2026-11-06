@@ -99,7 +99,12 @@ describe("DELETE /api/parking/[id]", () => {
       where: { organizationId: ORG_A, currentBlockId: "02d32562-c399-4deb-80ff-95d69b636815" },
       data: { currentBlockId: "447fa698-12bc-4edc-84af-0e599e9aad7d" },
     });
-    expect(prisma.parkingBlock.delete).toHaveBeenCalledWith({ where: { id: "02d32562-c399-4deb-80ff-95d69b636815" } });
+    // Borrado lógico (D10): se archiva y se libera el nombre; nunca se borra físicamente.
+    expect(prisma.parkingBlock.delete).not.toHaveBeenCalled();
+    expect(prisma.parkingBlock.update).toHaveBeenCalledWith({
+      where: { id: "02d32562-c399-4deb-80ff-95d69b636815" },
+      data: expect.objectContaining({ archivedAt: expect.any(Date), active: false, name: expect.stringContaining("(archivado ") }),
+    });
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "DELETE", "PARKING_BLOCK"));
   });
 });

@@ -48,9 +48,9 @@ export function countUsage(organizationId: string, kind: LimitKind) {
     return prisma.membership.count({ where: { organizationId, active: true, role: "GUARD" } });
   }
   if (kind === "blocks") {
-    return prisma.parkingBlock.count({ where: { organizationId, defaultOf: { is: null } } });
+    return prisma.parkingBlock.count({ where: { organizationId, archivedAt: null, defaultOf: { is: null } } });
   }
-  return prisma.vehicle.count({ where: { organizationId } });
+  return prisma.vehicle.count({ where: { organizationId, archivedAt: null } });
 }
 
 export async function limitUsage(organizationId: string, plan: PlanInfo) {

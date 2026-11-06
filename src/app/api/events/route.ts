@@ -147,7 +147,7 @@ export const POST = withTenant(
     let blockNames: string[] = [];
     if (blockIds.length > 0) {
       const blocks = await prisma.parkingBlock.findMany({
-        where: { organizationId, id: { in: blockIds } },
+        where: { organizationId, archivedAt: null, id: { in: blockIds } },
         select: { id: true, name: true },
       });
       if (blocks.length !== blockIds.length) {

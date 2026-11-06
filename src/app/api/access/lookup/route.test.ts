@@ -37,7 +37,7 @@ describe("GET /api/access/lookup", () => {
     const res = await lookup(`qr=${encodeURIComponent(signQrToken(vehicleB.id))}`);
     expect((await res.json()).vehicle).toBeNull();
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: vehicleB.id, organizationId: ORG_A } })
+      expect.objectContaining({ where: { id: vehicleB.id, organizationId: ORG_A, archivedAt: null } })
     );
   });
 

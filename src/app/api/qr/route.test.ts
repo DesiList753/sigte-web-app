@@ -54,7 +54,7 @@ describe("GET /api/qr", () => {
   it("un GUARD de otra organización no puede generar el QR", async () => {
     const res = await callGet("GUARD", "ab591e7f-d4b1-4a35-87d3-3ecc1609227c", "99b5202f-f181-4828-8461-3571f0f67f94", ORG_B);
     expect(res.status).toBe(404);
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B } });
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B, archivedAt: null } });
   });
 
   it("no genera QR si el plan no incluye QR", async () => {

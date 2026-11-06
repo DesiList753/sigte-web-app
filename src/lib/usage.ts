@@ -20,8 +20,8 @@ export async function usageByOrganization(organizationId?: string) {
       where: scope,
       _count: { _all: true },
     }),
-    prisma.vehicle.groupBy({ by: ["organizationId"], where: scope, _count: { _all: true } }),
-    prisma.parkingBlock.groupBy({ by: ["organizationId"], where: scope, _count: { _all: true } }),
+    prisma.vehicle.groupBy({ by: ["organizationId"], where: { ...scope, archivedAt: null }, _count: { _all: true } }),
+    prisma.parkingBlock.groupBy({ by: ["organizationId"], where: { ...scope, archivedAt: null }, _count: { _all: true } }),
     prisma.accessLog.groupBy({
       by: ["organizationId"],
       where: { ...scope, timestamp: { gte: startOfMonth(new Date()) } },

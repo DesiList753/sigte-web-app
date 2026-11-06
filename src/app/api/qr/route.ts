@@ -12,7 +12,7 @@ export const GET = withTenant(async (req, { session }) => {
   if (!isUuid(vehicleId)) return jsonError(400, "Identificador inválido");
 
   const vehicle = await prisma.vehicle.findFirst({
-    where: { id: vehicleId, organizationId: session.organizationId },
+    where: { id: vehicleId, organizationId: session.organizationId, archivedAt: null },
   });
   if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 

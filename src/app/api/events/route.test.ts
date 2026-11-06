@@ -130,7 +130,7 @@ describe("POST /api/events", () => {
     const res = await POST(req, params({}));
     expect(res.status).toBe(201);
     expect(prisma.parkingBlock.findMany).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, id: { in: ["087eae96-bca8-48ba-8273-75a46cb19193"] } },
+      where: { organizationId: ORG_A, archivedAt: null, id: { in: ["087eae96-bca8-48ba-8273-75a46cb19193"] } },
       select: { id: true, name: true },
     });
     expect(prisma.membership.findMany).toHaveBeenCalledWith(scopedTo(ORG_A));

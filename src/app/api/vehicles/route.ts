@@ -17,7 +17,7 @@ export const GET = withTenant(async (req, { session }) => {
   const blockId = url.searchParams.get("blockId");
   if (blockId && !isUuid(blockId)) return jsonError(400, "Identificador inválido");
 
-  const where: Prisma.VehicleWhereInput = { organizationId: session.organizationId };
+  const where: Prisma.VehicleWhereInput = { organizationId: session.organizationId, archivedAt: null };
   if (session.role === "USER") where.ownerId = session.sub;
 
   if (q) {

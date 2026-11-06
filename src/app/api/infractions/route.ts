@@ -45,7 +45,7 @@ export const POST = withTenant(
 
     let vehicle = null;
     if (body.vehicleId) {
-      vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId } });
+      vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId, archivedAt: null } });
     } else if (body.plate) {
       const plate = body.plate.toUpperCase().replace(/\s+/g, "");
       vehicle = await prisma.vehicle.findUnique({ where: { organizationId_plate: { organizationId, plate } } });

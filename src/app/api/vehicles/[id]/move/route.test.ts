@@ -50,7 +50,7 @@ describe("POST /api/vehicles/[id]/move", () => {
     vi.mocked(prisma.parkingBlock.findFirst).mockImplementation(onlyInOrg(ORG_B, { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", name: "B" }));
     const res = await move("39b6ec31-e578-4e19-8862-3eb7ef5ab984");
     expect(res.status).toBe(404);
-    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", organizationId: ORG_A } });
+    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", organizationId: ORG_A, archivedAt: null } });
     expect(prisma.vehicle.update).not.toHaveBeenCalled();
   });
 

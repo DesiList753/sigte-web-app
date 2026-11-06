@@ -200,7 +200,10 @@ model Vehicle {
   color          String?
   authorized     Boolean      @default(true)
   ownerId        String       @db.Uuid
-  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  // Borrado lógico (Fase 2): un vehículo con historial nunca se elimina físicamente
+  // fuera de la depuración (Fase 10).
+  archivedAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -221,6 +224,8 @@ model ParkingBlock {
   description    String?
   capacity       Int
   active         Boolean      @default(true)
+  // Borrado lógico (Fase 2, D10).
+  archivedAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -285,15 +290,15 @@ model AccessLog {
   organizationId String          @db.Uuid
   organization   Organization    @relation(fields: [organizationId], references: [id])
   vehicleId      String          @db.Uuid
-  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   userId         String?         @db.Uuid
-  user           User?           @relation("UserAccess", fields: [userId], references: [id])
+  user           User?           @relation("UserAccess", fields: [userId], references: [id], onDelete: Restrict)
   guardId        String?         @db.Uuid
-  guard          User?           @relation("GuardLogs", fields: [guardId], references: [id])
+  guard          User?           @relation("GuardLogs", fields: [guardId], references: [id], onDelete: Restrict)
   method         AccessMethod
   direction      AccessDirection
   blockId        String?         @db.Uuid
-  block          ParkingBlock?   @relation(fields: [blockId], references: [id])
+  block          ParkingBlock?   @relation(fields: [blockId], references: [id], onDelete: Restrict)
   timestamp      DateTime        @default(now())
   authorized     Boolean         @default(true)
   note           String?
@@ -324,11 +329,11 @@ model Infraction {
   organizationId String           @db.Uuid
   organization   Organization     @relation(fields: [organizationId], references: [id])
   vehicleId      String           @db.Uuid
-  vehicle        Vehicle          @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle          @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   userId         String?          @db.Uuid
-  user           User?            @relation("UserInfractions", fields: [userId], references: [id])
+  user           User?            @relation("UserInfractions", fields: [userId], references: [id], onDelete: Restrict)
   guardId        String           @db.Uuid
-  guard          User             @relation("GuardInfractions", fields: [guardId], references: [id])
+  guard          User             @relation("GuardInfractions", fields: [guardId], references: [id], onDelete: Restrict)
   type           InfractionType
   description    String
   status         InfractionStatus @default(OPEN)
@@ -336,7 +341,7 @@ model Infraction {
   updatedAt      DateTime         @updatedAt
 
   resolvedById String?   @db.Uuid
-  resolvedBy   User?     @relation("ResolvedInfractions", fields: [resolvedById], references: [id])
+  resolvedBy   User?     @relation("ResolvedInfractions", fields: [resolvedById], references: [id], onDelete: Restrict)
   resolvedAt   DateTime?
   resolution   String?
   evidenceUrl  String?
@@ -368,7 +373,7 @@ model AuditLog {
   organizationId String?       @db.Uuid
   organization   Organization? @relation(fields: [organizationId], references: [id])
   actorId        String?       @db.Uuid
-  actor          User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor          User?         @relation(fields: [actorId], references: [id], onDelete: Restrict)
   actorName      String
   action         AuditAction
   entity         AuditEntity

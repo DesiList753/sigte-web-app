@@ -78,7 +78,7 @@ export const POST = withTenant(
 
     let vehicle = null;
     if (body.vehicleId) {
-      vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId } });
+      vehicle = await prisma.vehicle.findFirst({ where: { id: body.vehicleId, organizationId, archivedAt: null } });
     } else if (body.plate) {
       const plate = body.plate.toUpperCase().replace(/\s+/g, "");
       vehicle = await prisma.vehicle.findUnique({ where: { organizationId_plate: { organizationId, plate } } });
@@ -87,12 +87,12 @@ export const POST = withTenant(
       if (!verified.ok) {
         return jsonError(400, verified.error === "expirado" ? "QR expirado (válido por 5 minutos)" : "QR inválido");
       }
-      vehicle = await prisma.vehicle.findFirst({ where: { id: verified.vehicleId, organizationId } });
+      vehicle = await prisma.vehicle.findFirst({ where: { id: verified.vehicleId, organizationId, archivedAt: null } });
     } else if (body.credentialId) {
       const member = await memberByCredential(organizationId, body.credentialId);
       if (member) {
         vehicle = await prisma.vehicle.findFirst({
-          where: { ownerId: member.userId, organizationId },
+          where: { ownerId: member.userId, organizationId, archivedAt: null },
           orderBy: { createdAt: "desc" },
         });
       }
@@ -110,7 +110,7 @@ export const POST = withTenant(
     }
 
     if (blockToAssign) {
-      const block = await prisma.parkingBlock.findFirst({ where: { id: blockToAssign, organizationId } });
+      const block = await prisma.parkingBlock.findFirst({ where: { id: blockToAssign, organizationId, archivedAt: null } });
       if (!block) return jsonError(404, "Bloque no encontrado");
       if (body.direction === "IN") {
         if (block.active === false) {

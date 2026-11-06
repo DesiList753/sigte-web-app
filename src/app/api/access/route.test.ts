@@ -77,7 +77,7 @@ describe("POST /api/access con QR", () => {
   it("acepta un QR firmado y vigente", async () => {
     const res = await post({ qrToken: signQrToken(mockVehicle.id), method: "QR", direction: "IN" });
     expect(res.status).toBe(201);
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: mockVehicle.id, organizationId: ORG_A } });
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: mockVehicle.id, organizationId: ORG_A, archivedAt: null } });
   });
 
   it("rechaza un QR con firma manipulada (regresión del bug de verificación)", async () => {
@@ -146,7 +146,7 @@ describe("POST /api/access", () => {
     );
     const res = await post({ plate: "AB1234", method: "PLATE", direction: "IN", blockId: "39b6ec31-e578-4e19-8862-3eb7ef5ab984" });
     expect(res.status).toBe(404);
-    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", organizationId: ORG_A } });
+    expect(prisma.parkingBlock.findFirst).toHaveBeenCalledWith({ where: { id: "39b6ec31-e578-4e19-8862-3eb7ef5ab984", organizationId: ORG_A, archivedAt: null } });
     expect(prisma.accessLog.create).not.toHaveBeenCalled();
   });
 

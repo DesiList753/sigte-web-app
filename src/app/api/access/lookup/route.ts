@@ -36,14 +36,14 @@ export const GET = withTenant(
         return NextResponse.json({ vehicle: null, qrError: vResult.error });
       }
       vehicle = await prisma.vehicle.findFirst({
-        where: { id: vResult.vehicleId, organizationId },
+        where: { id: vResult.vehicleId, organizationId, archivedAt: null },
         include,
       });
     } else if (uid) {
       const member = await memberByCredential(organizationId, uid);
       if (member) {
         vehicle = await prisma.vehicle.findFirst({
-          where: { ownerId: member.userId, organizationId },
+          where: { ownerId: member.userId, organizationId, archivedAt: null },
           orderBy: { createdAt: "desc" },
           include,
         });

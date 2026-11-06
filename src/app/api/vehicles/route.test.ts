@@ -37,7 +37,7 @@ describe("GET /api/vehicles", () => {
   it("a un USER lo limita a sus vehículos", async () => {
     await GET(await tenantRequest("/api/vehicles", { role: "USER", sub: "ba513e5d-1619-4430-8d09-0b44b34598d5" }), params({}));
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: ORG_A, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } })
+      expect.objectContaining({ where: { organizationId: ORG_A, archivedAt: null, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } })
     );
   });
 });
@@ -66,7 +66,7 @@ describe("POST /api/vehicles", () => {
     );
     const res = await POST(req, params({}));
     expect(res.status).toBe(403);
-    expect(prisma.vehicle.count).toHaveBeenCalledWith({ where: { organizationId: ORG_A } });
+    expect(prisma.vehicle.count).toHaveBeenCalledWith({ where: { organizationId: ORG_A, archivedAt: null } });
     expect(prisma.vehicle.create).not.toHaveBeenCalled();
   });
 

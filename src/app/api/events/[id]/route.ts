@@ -47,7 +47,7 @@ export const PATCH = withTenant<{ id: string }>(
       nextBlockIds = Array.from(new Set(body.blockIds));
       if (nextBlockIds.length > 0) {
         const blocks = await prisma.parkingBlock.findMany({
-          where: { organizationId, id: { in: nextBlockIds } },
+          where: { organizationId, archivedAt: null, id: { in: nextBlockIds } },
           select: { id: true },
         });
         if (blocks.length !== nextBlockIds.length) {

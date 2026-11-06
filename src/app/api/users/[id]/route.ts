@@ -104,7 +104,11 @@ export const DELETE = withTenant<{ id: string }>(
     }
 
     await prisma.$transaction([
-      prisma.vehicle.deleteMany({ where: { ownerId: params.id, organizationId } }),
+      // Los vehículos se archivan (Fase 2): su historial queda como evidencia.
+      prisma.vehicle.updateMany({
+        where: { ownerId: params.id, organizationId, archivedAt: null },
+        data: { archivedAt: new Date(), authorized: false, currentBlockId: null },
+      }),
       prisma.notification.deleteMany({ where: { userId: params.id, organizationId } }),
       prisma.membership.delete({ where: { id: target.id } }),
       prisma.auditLog.create({

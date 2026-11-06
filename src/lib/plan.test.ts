@@ -60,7 +60,7 @@ describe("limitBlock", () => {
   it("no cuenta el bloque por defecto", async () => {
     await limitBlock("1880a14e-add6-4978-8853-156bf346bda4", basico, "blocks");
     expect(prisma.parkingBlock.count).toHaveBeenCalledWith({
-      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", defaultOf: { is: null } },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", archivedAt: null, defaultOf: { is: null } },
     });
   });
 });

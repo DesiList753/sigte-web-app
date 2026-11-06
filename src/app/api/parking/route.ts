@@ -11,7 +11,7 @@ export const GET = withTenant(async (_req, { session }) => {
   const [org, blocks, insideCount, blockingByBlock] = await Promise.all([
     prisma.organization.findUnique({ where: { id: organizationId }, select: { defaultBlockId: true } }),
     prisma.parkingBlock.findMany({
-      where: { organizationId },
+      where: { organizationId, archivedAt: null },
       orderBy: { name: "asc" },
       include: { _count: { select: { vehicles: true } } },
     }),

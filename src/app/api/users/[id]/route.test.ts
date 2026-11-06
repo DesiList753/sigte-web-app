@@ -18,7 +18,7 @@ vi.mock("@/lib/prisma", async () => {
         }),
         delete: vi.fn().mockResolvedValue({ id: "e2af390c-8358-412e-8f9f-6a27d4d65498" }),
       },
-      vehicle: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      vehicle: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       notification: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       infraction: { count: vi.fn().mockResolvedValue(0) },
     }),
@@ -166,7 +166,11 @@ describe("DELETE /api/users/[id]", () => {
     const res = await callDelete("f6a3266e-ad53-4628-8b1b-126064854c85", "d1074e9b-2105-49fa-8612-e6a56ad96d8e");
     expect(res.status).toBe(200);
     expect(prisma.membership.delete).toHaveBeenCalledWith({ where: { id: "e2af390c-8358-412e-8f9f-6a27d4d65498" } });
-    expect(prisma.vehicle.deleteMany).toHaveBeenCalledWith({ where: { ownerId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
+    // Fase 2: los vehículos se archivan; su historial queda como evidencia.
+    expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { ownerId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A, archivedAt: null },
+      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null },
+    });
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({ where: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_A } });
     expect(prisma.user.delete).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "DELETE", "USER"));
@@ -182,7 +186,7 @@ describe("DELETE /api/users/[id]", () => {
     const res = await callDelete("admin-b", "d1074e9b-2105-49fa-8612-e6a56ad96d8e", ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.membership.delete).not.toHaveBeenCalled();
-    expect(prisma.vehicle.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 

@@ -13,7 +13,7 @@ const updateSchema = z.object({
 
 export const PATCH = withTenant<{ id: string }>(async (req, { session, params }) => {
   const vehicle = await prisma.vehicle.findFirst({
-    where: { id: params.id, organizationId: session.organizationId },
+    where: { id: params.id, organizationId: session.organizationId, archivedAt: null },
   });
   if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 
@@ -35,7 +35,7 @@ export const PATCH = withTenant<{ id: string }>(async (req, { session, params })
 
 export const DELETE = withTenant<{ id: string }>(async (_req, { session, params }) => {
   const vehicle = await prisma.vehicle.findFirst({
-    where: { id: params.id, organizationId: session.organizationId },
+    where: { id: params.id, organizationId: session.organizationId, archivedAt: null },
   });
   if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 
@@ -43,7 +43,11 @@ export const DELETE = withTenant<{ id: string }>(async (_req, { session, params 
     return jsonError(403, "No puedes eliminar este vehículo");
 
   await prisma.$transaction([
-    prisma.vehicle.delete({ where: { id: vehicle.id } }),
+    // Borrado lógico (Fase 2): sus accesos e infracciones son evidencia y no se borran.
+    prisma.vehicle.update({
+      where: { id: vehicle.id },
+      data: { archivedAt: new Date(), authorized: false, currentBlockId: null },
+    }),
     prisma.auditLog.create({
       data: auditData({
         organizationId: session.organizationId,

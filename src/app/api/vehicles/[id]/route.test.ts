@@ -71,7 +71,7 @@ describe("PATCH /api/vehicles/[id]", () => {
   it("un ADMIN de otra organización no puede editar el vehículo", async () => {
     const res = await callPatch("ADMIN", "admin-b", { authorized: true }, ORG_B);
     expect(res.status).toBe(404);
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B } });
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B, archivedAt: null } });
     expect(prisma.vehicle.update).not.toHaveBeenCalled();
   });
 });
@@ -85,6 +85,12 @@ describe("DELETE /api/vehicles/[id]", () => {
   it("permite al dueño eliminar su propio vehículo", async () => {
     const res = await callDelete("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
+    // Fase 2: se archiva; los accesos e infracciones del vehículo no se borran.
+    expect(prisma.vehicle.delete).not.toHaveBeenCalled();
+    expect(prisma.vehicle.update).toHaveBeenCalledWith({
+      where: { id: expect.any(String) },
+      data: { archivedAt: expect.any(Date), authorized: false, currentBlockId: null },
+    });
   });
 
   it("rechaza a un USER que no es el dueño (IDOR)", async () => {

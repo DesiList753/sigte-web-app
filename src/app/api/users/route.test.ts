@@ -55,7 +55,7 @@ describe("GET /api/users", () => {
     const call = vi.mocked(prisma.membership.findMany).mock.calls[0][0] as {
       select: { user: { select: { _count: { select: { vehicles: { where: unknown } } } } } };
     };
-    expect(call.select.user.select._count.select.vehicles.where).toEqual({ organizationId: ORG_A });
+    expect(call.select.user.select._count.select.vehicles.where).toEqual({ organizationId: ORG_A, archivedAt: null });
   });
 
   it("la búsqueda también queda dentro de la organización", async () => {
