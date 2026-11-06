@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { requireSecret } from "./env";
+import { requireKey, requireSecret } from "./env";
 
 describe("requireSecret", () => {
   afterEach(() => {
@@ -27,5 +27,52 @@ describe("requireSecret", () => {
     vi.stubEnv("MY_SECRET", "valor-real");
     vi.stubEnv("NODE_ENV", "production");
     expect(requireSecret("MY_SECRET", "fallback")).toBe("valor-real");
+  });
+});
+
+describe("requireKey (Fase 1)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("trata una cadena vacía como ausente: en producción revienta (defecto 1, QR_SECRET=\"\")", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("QR_SECRET", "   ");
+    expect(() => requireKey("QR_SECRET")).toThrow(/QR_SECRET/);
+  });
+
+  it("decodifica hex y base64 y exige 32 bytes", () => {
+    vi.stubEnv("K_HEX", "ab".repeat(32));
+    expect(requireKey("K_HEX").length).toBe(32);
+    vi.stubEnv("K_B64", Buffer.alloc(32, 7).toString("base64"));
+    expect(requireKey("K_B64").equals(Buffer.alloc(32, 7))).toBe(true);
+    vi.stubEnv("K_SHORT", "ab".repeat(16));
+    expect(() => requireKey("K_SHORT")).toThrow(/32 bytes/);
+  });
+
+  it("en desarrollo deriva una clave determinista distinta por nombre", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("K_A", "");
+    vi.stubEnv("K_B", "");
+    expect(requireKey("K_A").equals(requireKey("K_A"))).toBe(true);
+    expect(requireKey("K_A").equals(requireKey("K_B"))).toBe(false);
+  });
+});
+
+describe("assertKeys (Fase 1)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("rechaza dos claves con el mismo valor", async () => {
+    const same = "cd".repeat(32);
+    vi.stubEnv("AUDIT_HMAC_KEY", same);
+    vi.stubEnv("BLIND_INDEX_KEY", same);
+    const { assertKeys } = await import("./keys");
+    expect(() => assertKeys()).toThrow(/no pueden tener el mismo valor/);
+  });
+
+  it("acepta claves distintas", async () => {
+    const { assertKeys } = await import("./keys");
+    expect(() => assertKeys()).not.toThrow();
   });
 });

@@ -4,7 +4,9 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  // Migraciones con el rol propietario (Fase 3: la app usa el rol restringido sigte_app).
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {

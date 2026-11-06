@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { requireSecret } from "./env";
+import { key } from "./keys";
 
 /**
  * QR de acceso firmado.
@@ -9,15 +9,14 @@ import { requireSecret } from "./env";
  *   - sig: HMAC-SHA256 (hex) de `sigte:v1:<vehicleId>:<issuedAt>` con el secreto.
  *
  * La firma evita que un QR sea falsificado y la marca de tiempo permite
- * expirarlo. El secreto sale de QR_SECRET / JWT_SECRET (fallback dev).
+ * expirarlo. El secreto es QR_SECRET, obligatorio en producción y sin
+ * respaldo en JWT_SECRET (una cadena vacía cuenta como ausente).
  */
-const SECRET =
-  process.env.QR_SECRET ?? requireSecret("JWT_SECRET", "dev-secret");
 
 const QR_TTL_MS = 5 * 60_000; // 5 minutos
 
 function sign(vehicleId: string, issuedAt: number): string {
-  return createHmac("sha256", SECRET)
+  return createHmac("sha256", key("QR_SECRET"))
     .update(`sigte:v1:${vehicleId}:${issuedAt}`)
     .digest("hex");
 }

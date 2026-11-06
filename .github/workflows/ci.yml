@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: "postgresql://user:pass@localhost:5432/sigte_ci"
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/sigte_ci"
       # Valor ficticio solo para que el build no falle (requireSecret exige que
       # exista en producción). Nunca se usa para servir trafico real desde CI.
       JWT_SECRET: "ci-only-fake-secret-not-used-in-production-32chars"
