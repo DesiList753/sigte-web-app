@@ -7,6 +7,7 @@ import {
   rowDigest,
   verifyChain,
   verifyRows,
+  evidenceDate,
   type ChainEvent,
 } from "./audit-chain";
 
@@ -139,11 +140,11 @@ describe("verifyRows: filas faltantes tras depurar ([val.] RQ-04)", () => {
   };
 
   /** Cadena con un acceso sellado que ya no existe y los eslabones DATA_PRUNING indicados. */
-  function db(prunings: { sequence: bigint; payload: Record<string, unknown> }[]) {
+  function db(prunings: { sequence: bigint; payload: Record<string, unknown> }[], seal: object = sealLink) {
     return {
       securityAuditLog: {
         findMany: async ({ where }: { where: { eventType?: string } }) =>
-          where.eventType === "DATA_PRUNING" ? prunings : [sealLink],
+          where.eventType === "DATA_PRUNING" ? prunings : [seal],
       },
       accessLog: { findMany: async () => [] },
       infraction: { findMany: async () => [] },
@@ -175,5 +176,20 @@ describe("verifyRows: filas faltantes tras depurar ([val.] RQ-04)", () => {
       ])
     );
     expect(r.missing).toHaveLength(1);
+  });
+
+  it("usa la fecha probatoria sellada (at) aunque el sello sea posterior al corte", async () => {
+    const backdated = { ...sealLink, payload: { ...sealLink.payload, at: "2020-05-01T00:00:00.000Z" } };
+    const prune = [{ sequence: 9n, payload: { cutoffs: { AccessLog: "2023-01-01T00:00:00Z" } } }];
+    expect((await verifyRows(db(prune, backdated))).valid).toBe(true);
+    expect((await verifyRows(db(prune))).missing).toHaveLength(1);
+  });
+
+  it("sella la fecha probatoria de cada tabla", () => {
+    const at = new Date("2024-02-03T04:05:06Z");
+    expect(evidenceDate("AccessLog", { timestamp: at })).toBe(at.toISOString());
+    expect(evidenceDate("Infraction", { createdAt: new Date(0), resolvedAt: at })).toBe(at.toISOString());
+    expect(evidenceDate("Infraction", { createdAt: at, resolvedAt: null })).toBe(at.toISOString());
+    expect(evidenceDate("AuditLog", { createdAt: at })).toBe(at.toISOString());
   });
 });

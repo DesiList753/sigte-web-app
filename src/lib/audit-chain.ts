@@ -152,9 +152,20 @@ export function rowDigest(table: SealedTable, row: Record<string, unknown>, vers
   return createHash("sha256").update(canonicalStringify(picked)).digest("hex");
 }
 
+/**
+ * Fecha probatoria de la fila: la que usa la retención (Fase 10). Se sella en
+ * el payload para que verifyRows sepa, aunque la fila ya no exista, si la
+ * depuración podía borrarla.
+ */
+export function evidenceDate(table: SealedTable, row: Record<string, unknown>): string | null {
+  const raw = table === "AccessLog" ? row.timestamp : table === "Infraction" ? (row.resolvedAt ?? row.createdAt) : row.createdAt;
+  const d = raw instanceof Date ? raw : typeof raw === "string" ? new Date(raw) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+}
+
 /** Payload estándar de un eslabón que sella una fila de negocio. */
 export function sealPayload(table: SealedTable, row: Record<string, unknown>, extra: Prisma.InputJsonObject = {}) {
-  return { ...extra, table, rowDigest: rowDigest(table, row), digestV: DIGEST_VERSION[table] };
+  return { ...extra, table, rowDigest: rowDigest(table, row), digestV: DIGEST_VERSION[table], at: evidenceDate(table, row) };
 }
 
 // ─── Verificación ───────────────────────────────────────────────────────
@@ -225,11 +236,12 @@ export type RowsVerification = {
  *
  * Una fila sellada que ya no existe solo se acepta como depurada si un eslabón
  * DATA_PRUNING posterior a su último sello tiene, para esa tabla, un corte
- * (`cutoffs[tabla]`) posterior a ese sello. El sello se crea en la misma
- * transacción que la fila (o que su resolución), así que su fecha no es anterior
- * a la fecha probatoria. Cualquier otra fila faltante se reporta (RQ-04): no
- * basta con que exista una depuración posterior, porque así un borrado reciente
- * con los triggers desactivados pasaría inadvertido.
+ * (`cutoffs[tabla]`) posterior a su fecha probatoria. Esa fecha va sellada en
+ * el payload (`at`, protegida por el HMAC); en sellos sin `at` se usa la fecha
+ * del sello, que nunca es anterior a la probatoria. Cualquier otra fila
+ * faltante se reporta (RQ-04): no basta con que exista una depuración
+ * posterior, porque así un borrado reciente con los triggers desactivados
+ * pasaría inadvertido.
  */
 /** Cortes por tabla sellados en un eslabón DATA_PRUNING (`payload.cutoffs`, fechas ISO). */
 export function pruningCutoffs(payload: unknown): Partial<Record<SealedTable, Date>> {
@@ -250,9 +262,9 @@ export async function verifyRows(db: PrismaClient): Promise<RowsVerification> {
   });
   const latest = new Map<string, { table: SealedTable; digest: string; version: number; sequence: bigint; sealedAt: Date }>();
   for (const l of links) {
-    const p = l.payload as { table?: SealedTable; rowDigest?: string; digestV?: number };
+    const p = l.payload as { table?: SealedTable; rowDigest?: string; digestV?: number; at?: string | null };
     if (!p.table || !p.rowDigest || !l.subjectRef) continue;
-    latest.set(`${p.table}:${l.subjectRef}`, { table: p.table, digest: p.rowDigest, version: p.digestV ?? 1, sequence: l.sequence, sealedAt: l.createdAt });
+    latest.set(`${p.table}:${l.subjectRef}`, { table: p.table, digest: p.rowDigest, version: p.digestV ?? 1, sequence: l.sequence, sealedAt: p.at ? new Date(p.at) : l.createdAt });
   }
   const ids: Record<SealedTable, string[]> = { AccessLog: [], Infraction: [], AuditLog: [] };
   for (const [k, v] of latest) ids[v.table].push(k.split(":")[1]);
