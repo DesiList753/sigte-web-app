@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!gate.ok) return gate.response;
   // Cada solicitud cuenta como intento en la SESIÓN: el envío masivo de correos
   // exige CAPTCHA desde la segunda. No suma en la cuenta: si no, cualquiera
-  // podría bloquear el login de otra persona pidiendo recuperaciones.
+  // podría obligar a otra persona a resolver el CAPTCHA en su login.
   await authFailure(req, { ...gate.refs, accountRef: undefined }, { reason: "RESET_REQUESTED" });
   const user = await prisma.user.findUnique({ where: { email } });
 

@@ -79,8 +79,6 @@ async function existingPerson(overrides: Record<string, unknown> = {}) {
     passwordHash: await hashPassword(student.password),
     platformAdmin: false,
     rutIndex: null,
-    failedLoginAttempts: 0,
-    lockedUntil: null,
     memberships: [],
     ...overrides,
   };
@@ -228,12 +226,12 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
     expect(await verifyToken(token as string)).toMatchObject({ sub: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: "1880a14e-add6-4978-8853-156bf346bda4" });
   });
 
-  it("con una contraseña distinta no se une y cuenta el intento fallido", async () => {
-    withExisting(await existingPerson({ failedLoginAttempts: 1 }));
+  it("con una contraseña distinta no se une", async () => {
+    withExisting(await existingPerson());
     const res = await POST(request({ ...student, password: "otra-clave-123" }));
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("ACCOUNT_EXISTS");
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db" }, data: { failedLoginAttempts: 2 } });
+    expect(prisma.user.update).not.toHaveBeenCalled();
     expect(prisma.membership.create).not.toHaveBeenCalled();
   });
 
@@ -248,13 +246,6 @@ describe("POST /api/auth/register con una cuenta que ya existe", () => {
     withExisting(await existingPerson({ rutIndex: rutIndexFor("11.111.111-1") }));
     const res = await POST(request(student));
     expect(res.status).toBe(409);
-    expect(prisma.membership.create).not.toHaveBeenCalled();
-  });
-
-  it("una cuenta bloqueada por intentos no puede unirse", async () => {
-    withExisting(await existingPerson({ lockedUntil: new Date(Date.now() + 5 * 60_000) }));
-    const res = await POST(request(student));
-    expect(res.status).toBe(429);
     expect(prisma.membership.create).not.toHaveBeenCalled();
   });
 

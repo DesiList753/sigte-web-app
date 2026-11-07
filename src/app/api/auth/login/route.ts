@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { homePath, setSessionCookie, verifyPassword } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
-import { LOCK_MS, isLocked, minutesRemaining, shouldLock } from "@/lib/loginPolicy";
 import { authFailure, authGate, authSuccess } from "@/lib/auth-gate";
 
 const schema = z.object({
@@ -30,8 +29,6 @@ export async function POST(req: NextRequest) {
       name: true,
       passwordHash: true,
       platformAdmin: true,
-      failedLoginAttempts: true,
-      lockedUntil: true,
       lastOrganizationId: true,
       memberships: {
         where: { active: true },
@@ -51,22 +48,8 @@ export async function POST(req: NextRequest) {
     return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
   }
 
-  if (isLocked(user.lockedUntil)) {
-    return jsonError(
-      429,
-      `Demasiados intentos fallidos. Intenta de nuevo en ${minutesRemaining(user.lockedUntil!)} minuto(s).`
-    );
-  }
-
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
-    const attempts = user.failedLoginAttempts + 1;
-    await prisma.user.update({
-      where: { id: user.id },
-      data: shouldLock(attempts)
-        ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
-        : { failedLoginAttempts: attempts },
-    });
     const failure = await authFailure(req, gate.refs, { reason: "BAD_PASSWORD" });
     return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
   }
@@ -81,16 +64,8 @@ export async function POST(req: NextRequest) {
 
   const role = chosen?.role ?? "SUPER_ADMIN";
   const organizationId = chosen?.organizationId ?? null;
-  const resetLock = user.failedLoginAttempts > 0 || !!user.lockedUntil;
-  const changesLast = !!organizationId && organizationId !== user.lastOrganizationId;
-  if (resetLock || changesLast) {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        ...(resetLock ? { failedLoginAttempts: 0, lockedUntil: null } : {}),
-        ...(changesLast ? { lastOrganizationId: organizationId } : {}),
-      },
-    });
+  if (organizationId && organizationId !== user.lastOrganizationId) {
+    await prisma.user.update({ where: { id: user.id }, data: { lastOrganizationId: organizationId } });
   }
 
   await authSuccess(gate.refs);

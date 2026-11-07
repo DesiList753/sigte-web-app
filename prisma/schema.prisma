@@ -140,8 +140,6 @@ model User {
   rutCipher           String?
   rutIndex            String?   @unique
   lastOrganizationId  String?   @db.Uuid
-  failedLoginAttempts Int       @default(0)
-  lockedUntil         DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -416,7 +414,6 @@ model SecurityAuditLog {
 // Eventos de seguridad (Fase 4, RQ-07). Sin datos personales: refs HMAC y códigos.
 enum SecurityEventType {
   AUTH_FAILURE
-  AUTH_LOCKED
   CAPTCHA_REQUIRED
   CAPTCHA_FAILED
   CAPTCHA_PASSED

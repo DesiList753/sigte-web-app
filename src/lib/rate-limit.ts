@@ -8,8 +8,10 @@ import { pseudonymRef } from "./crypto";
  * criterio. Capas:
  *   1. Sesión: identificador emitido y firmado por el servidor (claim `sid` del
  *      JWT o cookie anónima firmada). ≥ 2 fallos consecutivos → CAPTCHA.
- *   2. Cuenta: HMAC del correo. ≥ 2 fallos → CAPTCHA desde cualquier sesión;
- *      ≥ 10 → bloqueo temporal de 15 min. Aplica también a correos inexistentes.
+ *   2. Cuenta: HMAC del correo. ≥ 2 fallos → CAPTCHA desde cualquier sesión.
+ *      Sin bloqueo temporal (PDF §2.3.5: el desafío reemplaza al bloqueo, para
+ *      que nadie pueda dejar fuera a un usuario legítimo). Aplica también a
+ *      correos inexistentes.
  *   3. Global adaptativa: ≥ 30 fallos en 60 s en la plataforma → CAPTCHA para
  *      todos durante 10 min.
  *   4. Cuotas por sesión y tipo de endpoint (429 + Retry-After).
@@ -25,7 +27,6 @@ export const TIERS = {
 export type Tier = keyof typeof TIERS;
 
 export const CAPTCHA_AFTER = 2;
-export const ACCOUNT_LOCK_AFTER = 10;
 export const ACCOUNT_WINDOW_MS = 15 * 60_000;
 const SESSION_WINDOW_MS = 15 * 60_000;
 export const GLOBAL_CAPTCHA_THRESHOLD = Number(process.env.GLOBAL_CAPTCHA_THRESHOLD ?? 30);
@@ -71,7 +72,7 @@ export function accountRefFor(email: string): string {
   return pseudonymRef("account", email.trim().toLowerCase());
 }
 
-export type FailureState = { session: number; account: number; global: number; globalCaptchaOn: boolean; lockedForMs: number };
+export type FailureState = { session: number; account: number; global: number; globalCaptchaOn: boolean };
 
 /** Registra un fallo de autenticación en las tres capas. */
 export async function recordFailure(refs: { sessionRef: string | null; accountRef?: string }): Promise<FailureState & { globalTripped: boolean }> {
@@ -85,14 +86,11 @@ export async function recordFailure(refs: { sessionRef: string | null; accountRe
     await increment("flag:global_captcha", GLOBAL_CAPTCHA_MS);
     globalTripped = true;
   }
-  const lockedForMs =
-    account.count >= ACCOUNT_LOCK_AFTER ? Math.max(1, account.windowStart.getTime() + ACCOUNT_WINDOW_MS - Date.now()) : 0;
   return {
     session: session.count,
     account: account.count,
     global: global.count,
     globalCaptchaOn: globalTripped || (await read("flag:global_captcha", GLOBAL_CAPTCHA_MS)) > 0,
-    lockedForMs,
     globalTripped,
   };
 }
@@ -111,12 +109,7 @@ export async function failureState(refs: { sessionRef: string | null; accountRef
     read("fail:global", GLOBAL_WINDOW_MS),
     read("flag:global_captcha", GLOBAL_CAPTCHA_MS),
   ]);
-  let lockedForMs = 0;
-  if (account >= ACCOUNT_LOCK_AFTER && refs.accountRef) {
-    const row = await prisma.rateLimitCounter.findUnique({ where: { key: `fail:acct:${refs.accountRef}` } });
-    if (row) lockedForMs = Math.max(0, row.windowStart.getTime() + ACCOUNT_WINDOW_MS - Date.now());
-  }
-  return { session, account, global, globalCaptchaOn: flag > 0, lockedForMs };
+  return { session, account, global, globalCaptchaOn: flag > 0 };
 }
 
 /**

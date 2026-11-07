@@ -23,7 +23,7 @@ async function main() {
   const passwordHash = await bcrypt.hash(password, 10);
   await prisma.user.upsert({
     where: { email },
-    update: { passwordHash, name, platformAdmin: true, failedLoginAttempts: 0, lockedUntil: null },
+    update: { passwordHash, name, platformAdmin: true },
     create: { email, passwordHash, name, platformAdmin: true },
   });
   console.log(`SUPER_ADMIN listo: ${email}`);

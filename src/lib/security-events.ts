@@ -7,7 +7,6 @@ import { pseudonymRef } from "./crypto";
 /** Severidad por tipo (Fase 4). HIGH y CRITICAL además se encadenan (Fase 3). */
 export const SEVERITY: Record<SecurityEventType, SecuritySeverity> = {
   AUTH_FAILURE: "LOW",
-  AUTH_LOCKED: "MEDIUM",
   CAPTCHA_REQUIRED: "LOW",
   CAPTCHA_FAILED: "MEDIUM",
   CAPTCHA_PASSED: "LOW",

@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   await prisma.$transaction([
     prisma.user.update({
       where: { id: record.userId },
-      data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      data: { passwordHash },
     }),
     prisma.passwordResetToken.update({
       where: { id: record.id },

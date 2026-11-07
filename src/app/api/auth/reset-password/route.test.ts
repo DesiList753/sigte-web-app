@@ -52,7 +52,7 @@ describe("POST /api/auth/reset-password", () => {
     expect(res.status).toBe(200);
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
-      data: expect.objectContaining({ failedLoginAttempts: 0, lockedUntil: null }),
+      data: { passwordHash: expect.any(String) },
     });
     expect(prisma.passwordResetToken.update).toHaveBeenCalledWith({
       where: { id: "13af16a2-1866-46e9-86fe-14255668ab01" },

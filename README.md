@@ -138,7 +138,7 @@ Cada endpoint de la API tiene pruebas que verifican que un usuario no puede leer
 ## Seguridad
 
 - **Sesión:** cookie `httpOnly` con un JWT firmado. En cada petición se revisa en la base que el usuario siga activo, que su organización esté activa y que su rol no haya cambiado.
-- **Contraseñas:** `bcrypt`, 8 caracteres o más. Tras 5 intentos fallidos, la cuenta se bloquea 15 minutos.
+- **Contraseñas:** `bcrypt`, 8 caracteres o más. Sin bloqueo de cuenta: tras 2 fallos (en la sesión o sobre la cuenta) se exige Cloudflare Turnstile, con cuotas por sesión y un umbral global.
 - **Recuperar contraseña:** enlace de un solo uso que vence en 30 minutos, enviado con Resend.
 - **Validación:** `zod` en todas las entradas de la API.
 - **Planes:** los límites y las funciones se validan en el servidor, no solo en la pantalla.

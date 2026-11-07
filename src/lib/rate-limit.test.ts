@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CAPTCHA_AFTER, GLOBAL_CAPTCHA_THRESHOLD, captchaRequired, type FailureState } from "./rate-limit";
 import { newAnonCookieValue, sessionRefFrom, verifyAnonCookie } from "./session-id";
 
-const clean: FailureState = { session: 0, account: 0, global: 0, globalCaptchaOn: false, lockedForMs: 0 };
+const clean: FailureState = { session: 0, account: 0, global: 0, globalCaptchaOn: false };
 
 describe("captchaRequired (RT-07)", () => {
   it("sin sesión emitida por el servidor se exige siempre", () => {

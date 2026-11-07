@@ -51,17 +51,8 @@ export async function authGate(
     }
   }
 
+  // Sin bloqueo de cuenta ([val.], PDF §2.3.5): ante fallos se exige el desafío.
   const state = await failureState({ sessionRef, accountRef });
-  if (state.lockedForMs > 0) {
-    const minutes = Math.max(1, Math.ceil(state.lockedForMs / 60_000));
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: `Demasiados intentos fallidos. Intenta de nuevo en ${minutes} minuto(s).`, code: "ACCOUNT_LOCKED" },
-        { status: 429, headers: { "Retry-After": String(Math.ceil(state.lockedForMs / 1000)) } }
-      ),
-    };
-  }
 
   if (captchaRequired(sessionRef, state)) {
     if (!opts.turnstileToken) {
@@ -92,8 +83,7 @@ export async function authFailure(req: NextRequest, refs: GateRefs, detail: Reco
   const state = await recordFailure(refs);
   await securityEventFrom(req, { type: "AUTH_FAILURE", sessionRef: refs.sessionRef, detail });
   if (state.globalTripped) await securityEventFrom(req, { type: "GLOBAL_CAPTCHA_ON", detail: { failures: String(state.global) } });
-  if (state.lockedForMs > 0) await securityEventFrom(req, { type: "AUTH_LOCKED", sessionRef: refs.sessionRef, detail });
-  return { captchaRequired: captchaRequired(refs.sessionRef, state), lockedForMs: state.lockedForMs };
+  return { captchaRequired: captchaRequired(refs.sessionRef, state) };
 }
 
 export function authSuccess(refs: GateRefs) {

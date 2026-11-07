@@ -7,7 +7,6 @@ import { hashPassword, homePath, setSessionCookie, verifyPassword } from "@/lib/
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson, planError, validate } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
-import { LOCK_MS, isLocked, minutesRemaining, shouldLock } from "@/lib/loginPolicy";
 import { memberByCredential } from "@/lib/members";
 import { limitBlock } from "@/lib/plan";
 import { formatRut, isValidRut } from "@/lib/rut";
@@ -122,28 +121,13 @@ export async function POST(req: NextRequest) {
       passwordHash: true,
       platformAdmin: true,
       rutIndex: true,
-      failedLoginAttempts: true,
-      lockedUntil: true,
       memberships: { where: { organizationId: org.id }, select: { id: true } },
     },
   });
 
   if (existing) {
     if (existing.platformAdmin) return jsonError(409, "El email ya está registrado");
-    if (isLocked(existing.lockedUntil)) {
-      return jsonError(
-        429,
-        `Demasiados intentos fallidos. Intenta de nuevo en ${minutesRemaining(existing.lockedUntil!)} minuto(s).`
-      );
-    }
     if (!(await verifyPassword(data.password, existing.passwordHash))) {
-      const attempts = existing.failedLoginAttempts + 1;
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: shouldLock(attempts)
-          ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
-          : { failedLoginAttempts: attempts },
-      });
       const failure = await authFailure(req, gate.refs, { reason: "BAD_PASSWORD" });
       return jsonError(
         409,
@@ -183,8 +167,6 @@ export async function POST(req: NextRequest) {
           where: { id: existing.id },
           data: {
             lastOrganizationId: org.id,
-            failedLoginAttempts: 0,
-            lockedUntil: null,
             ...(setsRut ? rutData(existing.id, rut!) : {}),
           },
           select: { id: true, email: true, name: true },

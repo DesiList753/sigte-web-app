@@ -49,8 +49,6 @@ function user(overrides: Record<string, unknown> = {}) {
     passwordHash: correctHash,
     name: "Usuario",
     platformAdmin: false,
-    failedLoginAttempts: 0,
-    lockedUntil: null,
     lastOrganizationId: "1880a14e-add6-4978-8853-156bf346bda4",
     memberships: [membership("1880a14e-add6-4978-8853-156bf346bda4")],
     ...overrides,
@@ -65,39 +63,11 @@ describe("POST /api/auth/login", () => {
     correctHash = await hashPassword(CORRECT_PASSWORD);
   });
 
-  it("bloquea el login si lockedUntil es futuro", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ lockedUntil: new Date(Date.now() + 5 * 60_000) }));
-    const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
-    expect(res.status).toBe(429);
-  });
-
-  it("incrementa failedLoginAttempts en un intento fallido", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 2 }));
+  it("un intento fallido responde 401 sin bloquear ni tocar la cuenta (sin bloqueo, Fase 8 [val.])", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user());
     const res = await POST(request("u@test.cl", "incorrecta"));
     expect(res.status).toBe(401);
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
-      data: { failedLoginAttempts: 3 },
-    });
-  });
-
-  it("bloquea 15 minutos al llegar al 10.º intento fallido (respaldo de la capa de cuenta, Fase 8)", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 9 }));
-    await POST(request("u@test.cl", "incorrecta"));
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
-      data: expect.objectContaining({ failedLoginAttempts: 0, lockedUntil: expect.any(Date) }),
-    });
-  });
-
-  it("resetea el contador en un login exitoso tras intentos previos", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ failedLoginAttempts: 2 }));
-    const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
-    expect(res.status).toBe(200);
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "d6d77053-92bc-4af6-8332-8bea8c4c6904" },
-      data: { failedLoginAttempts: 0, lockedUntil: null },
-    });
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("guarda la sesión con la organización solo en la cookie", async () => {
