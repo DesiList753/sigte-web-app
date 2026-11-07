@@ -4,7 +4,7 @@
 > **Rama objetivo:** `main`. Los cambios reemplazarán a la rama `ismael`. *[rev.]* No se porta código de `ismael`: todos los módulos (`crypto.ts`, `masking.ts`, `audit-chain.ts`, `retention.ts`, `rate-limit.ts`, etc.) se escriben desde cero sobre `main` según este documento. Los de `ismael` que se descartaban (`rate-limit.ts` y `captcha.ts` en memoria, `resilience.ts`) no tienen equivalente.
 > **Estado de partida:** Next.js 16.2 / React 19.2, Prisma 6.19, PostgreSQL (Neon), despliegue en Vercel, 43 archivos de prueba y 292 tests en verde.
 > **Fecha:** 4 de noviembre de 2026. **Revisión de compatibilidad con `main`:** 6 de noviembre de 2026 (decisiones D8–D11 y ajustes marcados como *[rev.]*).
-> *[val.]* **Validación de fidelidad con el PDF:** 7 de noviembre de 2026. Se quitaron las propuestas ajenas al marco y se corrigieron errores técnicos. Los cambios llevan la marca *[val.]*. La implementación vive en la rama `feat/seguridad`, con un commit por fase (`feat(sec-<n>): …`).
+> *[val.]* **Validación de fidelidad con el PDF:** 7 de noviembre de 2026. Se quitaron las propuestas ajenas al marco y se corrigieron errores técnicos. Los cambios llevan la marca *[val.]*. Las notas sobre cómo quedó implementado cada punto llevan *[impl.]*. La implementación vive en la rama `feat/seguridad`, con un commit por fase (`feat(sec-<n>): …`).
 
 ---
 
@@ -24,7 +24,7 @@
 | D10 | Eliminación de bloques | **Borrado lógico** (`ParkingBlock.archivedAt`), igual que en los vehículos. |
 | D11 | Repositorio | *[val.]* Una sola rama **`feat/seguridad`** con un commit por fase (`feat(sec-<n>): …`) y **un PR a `main`** de **`origin` (`ismv-dev/sigte-web-app`)**, con protecciones de rama y checks obligatorios. Se fusiona con *merge commit* (no *squash*) para conservar un commit por fase. Después se sincroniza con `upstream` (`DesiList753`). |
 | — | Previas (memoria del proyecto) | Rutas planas, marca por organización como datos, **una sola cadena `SecurityAuditLog` global** con `organizationId` sellado en cada eslabón. |
-| — | *[val.]* Fuera del plan | Las fases **R** (reporte de robo), **C** (conductores secundarios) y **D** (importación/exportación e invitaciones) y la antigua **D12** (veredicto ante robo o bloqueo) no forman parte del marco del PDF. Son funciones del producto y no se documentan aquí ni en la tesina. El código de R y C que ya está en `feat/seguridad` se conserva como funcionalidad del producto. |
+| — | *[val.]* Fuera del plan | Las fases **R** (reporte de robo), **C** (conductores secundarios) y **D** (importación/exportación e invitaciones) y la antigua **D12** (veredicto ante robo o bloqueo) no forman parte del marco del PDF. Son funciones del producto y no se documentan aquí ni en la tesina. *[impl.]* No se implementan: la rama `feat/seguridad` se rehízo desde `main` solo con las fases de este plan, y el código anterior de R y C se descartó. |
 | — | *[val.]* Anclaje externo | **No se implementa** el anclaje diario de la cadena por correo. El truncamiento de la cola de la cadena por un superusuario queda como **limitación declarada** (capítulo 5.4) y como trabajo futuro. |
 
 ---
@@ -336,7 +336,7 @@ La app usa `sigte_app` (`DATABASE_URL`). Las migraciones usan el propietario (`D
 
 - `src/lib/audit-chain.ts → verifyChain(prisma, { batch: 1000 })` recorre por `sequence` en lotes y devuelve `{ valid, count, headSequence, headHash, brokenAt?, reason? }`.
 - *[rev.]* `/api/platform/audit/verify` (`withPlatform`): `POST` verifica la cadena y los digests de filas y sella el resultado como eslabón `CHAIN_VERIFIED`; `GET` devuelve el último resultado. Se separan porque verificar escribe en la cadena y un `GET` no debe tener efectos. `pnpm audit:verify` hace lo mismo desde la terminal (sin sellar).
-- *[val.]* **Filas que faltan.** Una fila sellada que ya no existe se acepta como depurada **solo si su último sello es anterior al `cutoff` de un eslabón `DATA_PRUNING` posterior**. El sello se crea en la misma transacción que la fila (o que su resolución), así que su fecha no es anterior a la fecha probatoria. En cualquier otro caso se reporta como `missing`. No basta con que el sello sea anterior al último `DATA_PRUNING`: así, borrar una fila reciente con los triggers desactivados pasaría inadvertido después de cualquier depuración, y RQ-04 no se cumpliría. Hay que corregir `verifyRows` en `src/lib/audit-chain.ts`, que hoy compara solo secuencias.
+- *[val.]* **Filas que faltan.** Una fila sellada que ya no existe se acepta como depurada **solo si su fecha probatoria es anterior al `cutoff` de un eslabón `DATA_PRUNING` posterior a su sello**. *[impl.]* La fecha probatoria (`timestamp`, `resolvedAt ?? createdAt` o `createdAt`) va sellada en el payload como `at`, protegida por el HMAC; en sellos sin `at` se usa la fecha del sello, que nunca es anterior a la probatoria. Así también se cubren filas con fecha antigua selladas después (seed o datos sintéticos de RQ-10). En cualquier otro caso se reporta como `missing`. No basta con que el sello sea anterior al último `DATA_PRUNING`: así, borrar una fila reciente con los triggers desactivados pasaría inadvertido después de cualquier depuración, y RQ-04 no se cumpliría. *[impl.]* Corregido en `verifyRows` (`src/lib/audit-chain.ts`).
 - *[rev.]* El digest de cada tabla usa una **lista explícita y versionada de columnas** (`DIGEST_FIELDS`, `digestV` en el payload): agregar columnas en migraciones posteriores no invalida los digests ya sellados.
 - En `/platform/audit` se agrega el botón "Verificar integridad" y el último resultado del cron. En `/admin/audit` (organización) se muestra solo el estado de la última verificación global, sin detalles de otras organizaciones.
 
@@ -369,7 +369,7 @@ model SecurityEvent {
 }
 ```
 
-*[val.]* `AUTH_LOCKED` sale del enum porque ya no hay bloqueo de cuenta (Fase 8). `CRITICAL` existe en el código y se documenta. Los valores que agregaron las fases R y C (`STOLEN_VEHICLE_ACCESS_ATTEMPT`, `ACCESS_OVERRIDDEN`, `DRIVER_VERIFY_FAILED`) pertenecen a funciones del producto fuera de este plan.
+*[val.]* `AUTH_LOCKED` sale del enum porque ya no hay bloqueo de cuenta (Fase 8). `CRITICAL` existe en el código y se documenta. *[impl.]* Los valores de las fases R y C (`STOLEN_VEHICLE_ACCESS_ATTEMPT`, `ACCESS_OVERRIDDEN`, `DRIVER_VERIFY_FAILED`) se quitaron del enum.
 
 - `src/lib/security-events.ts → recordSecurityEvent(input)`: es *best-effort* (un fallo al registrar nunca rompe la petición). Los eventos `HIGH` y `CRITICAL` también se encadenan (Fase 3).
 - `withTenant`/`withPlatform` registran `RBAC_DENIED` (rol insuficiente) y `TENANT_DENIED` (membresía inactiva o de otra organización).
@@ -531,7 +531,7 @@ type GuardVerdict = {
 - `GET /api/access` (historial del guardia, [src/app/guard/history/page.tsx](../src/app/guard/history/page.tsx)): patente enmascarada y `Nombre I.`.
 - `GET /api/infractions` para GUARD: patente enmascarada y sin datos del dueño.
 - UI: [src/app/guard/page.tsx](../src/app/guard/page.tsx) y [src/app/guard/search/page.tsx](../src/app/guard/search/page.tsx) muestran un veredicto grande (verde o rojo), `Nombre I.` y la patente enmascarada. Se quitan correo, credencial, chip de rol y badge de infracciones, y el texto de ayuda pasa a "Por patente o credencial".
-- *[rev.]* El `GuardVerdict` suma `vehiculo` (marca, modelo y color) y `bloque`. No son datos de la persona y reducen el riesgo residual de D7: con la patente enmascarada, el guardia también coteja el vehículo físico. *[val.]* Los campos `forzable` y `requiereConductor` que hoy tiene el tipo en `src/lib/pii.ts` vienen de las fases R y C, que quedan fuera de este plan.
+- *[rev.]* El `GuardVerdict` suma `vehiculo` (marca, modelo y color) y `bloque`. No son datos de la persona y reducen el riesgo residual de D7: con la patente enmascarada, el guardia también coteja el vehículo físico. *[val.]* Sin `forzable` ni `requiereConductor` (fases R y C, fuera del plan). *[impl.]* El veredicto es el de `main`: `ALLOW` si el vehículo está autorizado y `DENY` con `motivo: "VEHICULO_NO_AUTORIZADO"` si no; no hay ingreso forzado.
 - *[rev.]* Exposiciones adicionales cerradas: la búsqueda del guardia tenía un alcance "Todos los registrados" que listaba toda la organización y buscaba por nombre y correo (ahora exige patente o credencial exactas), y el dashboard mostraba al guardia el nombre completo de los dueños en el ranking (ahora `Nombre I.`).
 - *[rev.]* Las pantallas de caseta piden `GET /api/vehicles?view=guard`: un ADMIN que atiende la caseta también recibe la vista minimizada.
 - Prueba automática de *allowlist*: un test recorre las respuestas de los endpoints de GUARD y falla si aparece una clave fuera de `GuardVerdict` (evidencia de RQ-03).
@@ -647,10 +647,15 @@ model LprDevice {
 - `GET /api/lpr-devices/status` (GUARD): devuelve el estado de los dispositivos de la organización. Se considera *offline* si `now - lastSeenAt > 5 s`.
 - [src/app/guard/page.tsx](../src/app/guard/page.tsx) consulta el estado cada 2 s. Ante un dispositivo *offline* muestra el aviso "LPR fuera de línea: usar QR o credencial" y abre el modo QR por defecto. Las transiciones generan `LPR_OFFLINE` y `LPR_ONLINE`, que sirven para calcular la disponibilidad (RQ-08).
 - El estado del LPR vive en la base de datos: un estado en memoria no se comparte entre instancias serverless.
+- *[impl.]* `LprDevice.online` guarda el último estado informado: la transición se hace con un `updateMany` condicional, así que con varios guardias consultando a la vez se registra un solo `LPR_OFFLINE`/`LPR_ONLINE`. El estado lo consultan GUARD y ADMIN.
+- *[impl.]* Las reglas de bloque se comparten con `POST /api/access` (`src/lib/access-rules.ts`). Motivos de `DENY` sin registro: `BAJA_CONFIANZA`, `NO_REGISTRADO`, `VEHICULO_NO_AUTORIZADO`, `BLOQUE_CERRADO`, `BLOQUE_LLENO`. `gateId` es la etiqueta de portería del dispositivo. La hora del acceso es la del servidor; `capturedAt` y `confidence` quedan en el eslabón. El digest de `AccessLog` pasa a la versión 2 (incluye `lprDeviceId` y `lprCaptureId`).
+- *[impl.]* La función de plan `LPR` se agrega a la pantalla de planes y al plan "Institucional" del seed.
 
 ### Benchmark real
 
 `qa-tests/k6/lpr.js`: 50 req/s durante 2 min contra `/api/access/lpr` en un *preview* con datos sintéticos y umbral `http_req_duration{p(95)} < 200`. `test_lpr_benchmark.py` se elimina, o se renombra a `simulacion_*` con una advertencia explícita de que no mide el sistema.
+
+*[impl.]* `test_lpr_benchmark.py` se eliminó. El umbral se aplica sobre la cabecera `Server-Timing` (latencia en servidor, RQ-01). Como la cuota `LPR` es de 120/min por dispositivo, 50 req/s requieren varias cámaras de prueba (`LPR_KEYS`). `qa-tests/k6/access.js` mide el registro en caseta con una sesión por VU (cuota `ACCESS` de 60/min por sesión).
 
 ---
 
@@ -677,6 +682,7 @@ model LprDevice {
 - `GET /api/cron/pruning`: autenticado con `Authorization: Bearer ${CRON_SECRET}` (cabecera que envía Vercel Cron) y comparación en tiempo constante. Borra por lotes de 5 000, cada lote en su transacción, y termina con un eslabón `DATA_PRUNING` con los conteos y la fecha de corte. *[rev.]* Para no superar la duración máxima de la función en Vercel, el bucle tiene un presupuesto de tiempo (`maxDuration` declarado en la ruta y corte a ~80 % de ese valor). Si queda trabajo pendiente, el eslabón registra `partial: true` y la siguiente ejecución diaria continúa.
 - *[rev.]* Orden de borrado por las FK `Restrict` de la Fase 2: primero `AccessLog`, `Infraction` y `AuditLog` vencidos; luego `Vehicle` y `ParkingBlock` archivados que ya no tengan referencias.
 - `POST /api/platform/retention` (SUPER_ADMIN): `{ dryRun: boolean }` para simular el impacto o ejecutar a mano.
+- *[impl.]* El corte de 3 años lleva un margen de 1 h para que nunca sea más reciente que el `now()` del trigger. El payload de `DATA_PRUNING` es `{ cutoffs: { AccessLog, Infraction, AuditLog, shortTerm }, purged, partial }`. Sin `CRON_SECRET` configurado, el cron falla cerrado (401).
 - `vercel.json`:
 
   ```json
@@ -707,6 +713,7 @@ model LprDevice {
 - **Cookie de sesión** `__Host-sigte_session` en producción (`Secure`, `Path=/`, sin `Domain`). TTL de 12 h para GUARD y ADMIN, y 7 días para USER.
 - **TLS**: Vercel termina TLS 1.2 y 1.3 y no permite desactivar 1.2. La evidencia es el informe de `testssl.sh` o SSL Labs (grado A/A+, sin protocolos anteriores a 1.2 ni suites débiles). Las cámaras LPR deben usar HTTPS.
 - **BD**: `sslmode=require` (o `verify-full` con la CA de Neon) en `DATABASE_URL` y `DIRECT_URL`. El cifrado de volumen AES-256 lo gestiona Neon: se adjunta su documentación como evidencia.
+- *[impl.]* La CSP sale por defecto como `Content-Security-Policy-Report-Only`; `CSP_ENFORCE=true` la vuelve bloqueante, tras la semana de revisión. Incluye además `worker-src 'self' blob:`. La API queda fuera del `matcher` (salvo `/api/auth/*`, por la cookie anónima) para no sumar latencia a caseta y LPR. En producción el servidor no arranca si `DATABASE_URL`/`DIRECT_URL` no exigen TLS (`assertDatabaseTls`). La verificación del JWT de sesión restringe el algoritmo a HS256. Probado con `next dev` y la CSP bloqueante: todos los `<script>` llevan el nonce.
 
 ---
 
@@ -742,9 +749,16 @@ Cada job bloquea el merge (reglas de protección de rama en `main` con estos che
 
 Se quitan `--suppress-exit-code` y el `echo "APROBADO"`, y Node pasa a 20. Se levanta la app (servicio Postgres, `migrate deploy`, `seed`, `pnpm build && pnpm start &`, espera a `/`) antes de `newman`. Otra opción es eliminarlo y cubrir lo mismo con el job `integration`.
 
+*[impl.]* Ajustes de implementación:
+- Node 22 y pnpm 11.8.0 en CI, los mismos del entorno local (pnpm 11 exige Node ≥ 22.13). Las actions van fijadas por SHA (Semgrep `github-actions-mutable-action-tag`).
+- En `main` había 26 vulnerabilidades altas o críticas (`next` crítica). Se actualizan `next` y `eslint-config-next` a 16.4.3, `zod` a 4.6.7 y `vite` a 8.3.5, y se fuerzan las transitivas con `overrides` en `pnpm-workspace.yaml` (`brace-expansion`, `js-yaml`, `nanoid`, `source-map-js`, `deepmerge-ts`). Resultado: 0 altas o críticas.
+- `pnpm-workspace.yaml` agrega `minimumReleaseAge: 10080` (7 días), `blockExoticSubdeps: true` y `trustPolicy: no-downgrade`, con cuatro excepciones revisadas y fijadas por versión. Dependabot usa `cooldown` de 7 días.
+- Semgrep detectó `gcm-no-tag-length` en `src/lib/crypto.ts`: el descifrado exige ahora la etiqueta GCM completa de 16 bytes.
+- Se eliminó `qa-quality-gate.yml`; lo cubre el job `integration`.
+
 ### Prueba de la compuerta (evidencia de RQ-09)
 
-Una rama `test/ci-gate` con un secreto ficticio con formato real (por ejemplo, una clave AWS de ejemplo) y una dependencia con CVE alta conocida (`lodash@4.17.20`). Ambos jobs deben fallar. *[val.]* Como `pnpm audit` corre sin `--prod`, el gate falla tanto si `lodash` entra como dependencia como si entra como `devDependency`. Se guardan las capturas del run.
+Una rama `test/ci-gate` con un secreto ficticio con formato real (por ejemplo, una clave AWS de ejemplo) y una dependencia con CVE alta conocida (`lodash@4.17.20`). Ambos jobs deben fallar. *[val.]* Como `pnpm audit` corre sin `--prod`, el gate falla tanto si `lodash` entra como dependencia como si entra como `devDependency`. *[impl.]* Simulado localmente: gitleaks y `pnpm audit` terminan con código 1. Falta repetirlo en GitHub para guardar las capturas del run. Se guardan las capturas del run.
 
 ---
 
@@ -758,13 +772,17 @@ Una rama `test/ci-gate` con un secreto ficticio con formato real (por ejemplo, u
 | RQ-04 | Script que hace `UPDATE`/`DELETE` como `sigte_app` (debe fallar por trigger o permisos) y como propietario con triggers desactivados (`verifyChain` debe fallar en esa secuencia) | integración | 100 % de detección |
 | RQ-05 | 20 `POST` concurrentes con el mismo QR; token vencido; firma alterada; `alg: none`; `aud` distinta | integración | exactamente 1 × 201, 19 × 409; el resto 422 |
 | RQ-06 | Matriz automática: se enumeran todos los `route.ts` y se invocan con sesiones USER, GUARD, ADMIN, SUPER_ADMIN y de otra organización | integración | 100 % de 401/403 esperados |
+| | *[impl.]* `src/app/api/rbac-matrix.test.ts` (suite unitaria): lee el envoltorio y los `roles` de cada método y espera 401 sin sesión y 403 con cada rol no permitido (124 casos). Una ruta sin envoltorio falla hasta declararla pública con su motivo. El aislamiento entre organizaciones lo cubren las pruebas `onlyInOrg`/`scopedTo` de cada ruta | unitaria | 0 fallos |
 | RQ-07 | Batería de eventos (login fallido, CAPTCHA, replay, RBAC) y verificación de que cada uno queda en `SecurityEvent` sin PII | integración | ≥ 95 % de cobertura |
 | RQ-08 | Detener el heartbeat de un dispositivo y medir el tiempo hasta que la PWA del guardia muestra el aviso | manual instrumentada | ≤ 5 s |
 | RQ-09 | Rama `test/ci-gate` | CI | el pipeline falla |
 | RQ-10 | `pg_dump --data-only` + `grep` de las patentes y RUT del seed; `dryRun` de la depuración con registros de fecha antigua | integración | 0 coincidencias; conteos correctos |
+| | *[impl.]* `src/integration/retention.int.test.ts` recorre todas las tablas con `fila::text ILIKE` (equivalente a `pg_dump` + `grep`, sin depender del binario) | integración | 0 coincidencias |
 | RT-07 | 2 fallos en la sesión A → CAPTCHA en A; la sesión B no se ve afectada; 2 fallos sobre una cuenta desde sesiones distintas → CAPTCHA; umbral global | integración | según tabla de la Fase 8 |
 
 Las pruebas de integración usan un Postgres real (`pnpm test:integration`, configuración aparte en `vitest.integration.config.ts`). Los tests unitarios existentes con mocks se mantienen y se actualizan.
+
+*[impl.]* `src/integration/` contiene `qr` (RQ-05: 1 × 201 y 19 × 409 con 20 envíos concurrentes), `chain` (RQ-04), `retention` (RQ-10), `rate-limit` (RT-07 y RQ-07) y `lpr` (RQ-08). La suite se niega a correr contra una base que no sea local y deja la cadena íntegra al terminar. Quedan como pasos manuales RQ-02 y RQ-08 en la PWA (la caseta marca `performance.mark("sigte:lpr-offline-shown")`), el ZAP baseline de RQ-03 sobre un *preview* y el informe de `testssl.sh`/SSL Labs de RT-08.
 
 ---
 
@@ -794,6 +812,7 @@ Las pruebas de integración usan un Postgres real (`pnpm test:integration`, conf
 4. **Turnstile como dependencia externa**: si cae, los intentos que requieran CAPTCHA fallan cerrados. Los logins sin fallos previos no se ven afectados.
 5. **Serialización de la cadena**: el candado global limita los anexos a uno a la vez. Hay que medirlo en RQ-01. Si el volumen crece mucho, se puede particionar la cadena por organización, lo que exige revisar la decisión de cadena global.
 6. **Datos de prueba**: el seed tiene contraseñas demo públicas. En el laboratorio se usa `SEED_PASSWORD` y nunca se siembra producción (ya está bloqueado por `ALLOW_PROD_SEED`).
-7. *[val.]* **Truncamiento de la cola de la cadena**: sin anclaje externo, un superusuario que desactive los triggers y borre los últimos eslabones (y sus filas de negocio) no deja rastro verificable. Se declara en el capítulo 5.4 y queda como trabajo futuro.
-8. *[val.]* **Sin bloqueo de cuenta**: un atacante que resuelva los desafíos puede seguir probando contraseñas al ritmo de la cuota `AUTH`. Lo mitigan la cuota por sesión, el umbral global y bcrypt.
-9. **Documentación**: actualizar [README.md](../README.md) (secciones de auditoría, despliegue y variables) y `.env.example` al cerrar cada fase.
+7. *[impl.]* **Bases de desarrollo con la rama anterior**: las migraciones de seguridad se reescribieron (sin R ni C, sin `AUTH_LOCKED`, trigger de infracciones corregido). Una base que ya aplicó las de la rama anterior debe recrearse (`prisma migrate reset` con `DIRECT_URL`) y volver a correr `roles.sql`.
+8. *[val.]* **Truncamiento de la cola de la cadena**: sin anclaje externo, un superusuario que desactive los triggers y borre los últimos eslabones (y sus filas de negocio) no deja rastro verificable. Se declara en el capítulo 5.4 y queda como trabajo futuro.
+9. *[val.]* **Sin bloqueo de cuenta**: un atacante que resuelva los desafíos puede seguir probando contraseñas al ritmo de la cuota `AUTH`. Lo mitigan la cuota por sesión, el umbral global y bcrypt.
+10. **Documentación**: actualizar [README.md](../README.md) (secciones de auditoría, despliegue y variables) y `.env.example` al cerrar cada fase.

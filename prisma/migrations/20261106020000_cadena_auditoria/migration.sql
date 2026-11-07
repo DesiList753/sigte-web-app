@@ -7,7 +7,8 @@
 --
 -- El rol de la aplicación (sigte_app, prisma/sql/roles.sql) no es propietario
 -- de las tablas y no puede desactivar estos triggers. Un superusuario sí podría:
--- para ese caso están el HMAC con K_audit y el anclaje externo diario (Fase 10).
+-- el HMAC con K_audit detecta cualquier alteración o eliminación intermedia; el
+-- truncamiento de la cola no se detecta (sin anclaje externo, limitación declarada).
 
 -- CreateTable
 CREATE TABLE "SecurityAuditLog" (
