@@ -41,3 +41,19 @@ export function requireKey(name: string, opts: { bytes: number } = { bytes: 32 }
   if (buf.length < opts.bytes) throw new Error(`${name} debe tener al menos ${opts.bytes} bytes`);
   return buf;
 }
+
+/**
+ * Fase 11 (RT-08): en producción, las conexiones a la base exigen TLS
+ * (sslmode=require o verify-*). Sin esto, el driver podría conectarse en claro.
+ */
+export function assertDatabaseTls(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.NODE_ENV !== "production") return;
+  for (const name of ["DATABASE_URL", "DIRECT_URL"]) {
+    const url = env[name]?.trim();
+    if (!url) continue;
+    const mode = new URL(url).searchParams.get("sslmode");
+    if (!mode || !["require", "verify-ca", "verify-full"].includes(mode)) {
+      throw new Error(`${name} debe usar sslmode=require (o verify-full) en producción`);
+    }
+  }
+}

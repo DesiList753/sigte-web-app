@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Roboto, Roboto_Condensed, Roboto_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { NONCE_HEADER } from "@/lib/csp";
 import "./globals.css";
 
 const roboto = Roboto({ weight: ["400", "500", "700", "900"], subsets: ["latin"], variable: "--font-roboto" });
@@ -19,7 +21,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Fase 11: nonce de la CSP para el script inline de next-themes.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html
       lang="es"
@@ -28,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${roboto.variable} ${robotoCondensed.variable} ${robotoMono.variable}`}
     >
       <body className="antialiased">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange nonce={nonce}>
           <TooltipProvider>{children}</TooltipProvider>
         </ThemeProvider>
       </body>

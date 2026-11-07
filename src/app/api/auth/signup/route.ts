@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
     name: admin.name,
     organizationId: organization.id,
   });
-  await setSessionCookie(token);
+  await setSessionCookie(token, admin.role);
 
   return NextResponse.json(
     {

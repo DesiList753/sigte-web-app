@@ -76,3 +76,15 @@ describe("assertKeys (Fase 1)", () => {
     expect(() => assertKeys()).not.toThrow();
   });
 });
+
+describe("assertDatabaseTls (Fase 11)", () => {
+  it("en producción exige sslmode=require o verify-*", async () => {
+    const { assertDatabaseTls } = await import("./env");
+    const prod = (url: string) => ({ NODE_ENV: "production", DATABASE_URL: url }) as unknown as NodeJS.ProcessEnv;
+    expect(() => assertDatabaseTls(prod("postgresql://u:p@h/db"))).toThrow(/sslmode/);
+    expect(() => assertDatabaseTls(prod("postgresql://u:p@h/db?sslmode=prefer"))).toThrow(/sslmode/);
+    expect(() => assertDatabaseTls(prod("postgresql://u:p@h/db?sslmode=require&pgbouncer=true"))).not.toThrow();
+    expect(() => assertDatabaseTls(prod("postgresql://u:p@h/db?sslmode=verify-full"))).not.toThrow();
+    expect(() => assertDatabaseTls({ NODE_ENV: "development", DATABASE_URL: "postgresql://u:p@h/db" } as unknown as NodeJS.ProcessEnv)).not.toThrow();
+  });
+});

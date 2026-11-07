@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 
   await authSuccess(gate.refs);
   const token = await signToken({ sub: user.id, email: user.email, role, name: user.name, organizationId });
-  await setSessionCookie(token);
+  await setSessionCookie(token, role);
 
   return NextResponse.json({
     id: user.id,

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { NextRequest } from "next/server";
 import { cache } from "react";
 import type { PlanFeature, Role } from "@prisma/client";
-import { COOKIE_NAME, verifyToken, type SessionPayload } from "./jwt";
+import { COOKIE_NAME, sessionTtlSeconds, verifyToken, type SessionPayload } from "./jwt";
 import { loadActor, type Actor } from "./actor";
 import type { PlanInfo } from "./plan";
 
@@ -38,7 +38,7 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-export async function setSessionCookie(token: string) {
+export async function setSessionCookie(token: string, role: Role) {
   const jar = await cookies();
   const isProduction = process.env.NODE_ENV === "production";
   const isDevTunnel =
@@ -49,7 +49,7 @@ export async function setSessionCookie(token: string) {
     sameSite: "lax",
     secure: isSecure,
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: sessionTtlSeconds(role),
   });
 }
 

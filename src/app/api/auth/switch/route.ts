@@ -33,6 +33,6 @@ export async function POST(req: NextRequest) {
     name: actor.name,
     organizationId,
   });
-  await setSessionCookie(token);
+  await setSessionCookie(token, membership.role);
   return NextResponse.json({ home: homePath(membership.role) });
 }

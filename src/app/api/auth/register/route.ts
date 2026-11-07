@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
     name: user.name,
     organizationId: org.id,
   });
-  await setSessionCookie(token);
+  await setSessionCookie(token, "USER");
 
   return NextResponse.json({
     id: user.id,
