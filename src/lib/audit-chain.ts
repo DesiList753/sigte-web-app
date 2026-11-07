@@ -219,20 +219,38 @@ export type RowsVerification = {
 /**
  * Compara el digest actual de cada fila sellada con el último digest sellado
  * para ella. Detecta la manipulación de AccessLog, Infraction y AuditLog
- * aunque esas tablas no sean la cadena. Una fila sellada que ya no existe y
- * que no fue depurada (DATA_PRUNING posterior) también se reporta.
+ * aunque esas tablas no sean la cadena.
+ *
+ * Una fila sellada que ya no existe solo se acepta como depurada si un eslabón
+ * DATA_PRUNING posterior a su último sello tiene, para esa tabla, un corte
+ * (`cutoffs[tabla]`) posterior a ese sello. El sello se crea en la misma
+ * transacción que la fila (o que su resolución), así que su fecha no es anterior
+ * a la fecha probatoria. Cualquier otra fila faltante se reporta (RQ-04): no
+ * basta con que exista una depuración posterior, porque así un borrado reciente
+ * con los triggers desactivados pasaría inadvertido.
  */
+/** Cortes por tabla sellados en un eslabón DATA_PRUNING (`payload.cutoffs`, fechas ISO). */
+export function pruningCutoffs(payload: unknown): Partial<Record<SealedTable, Date>> {
+  const raw = (payload as { cutoffs?: Record<string, unknown> } | null)?.cutoffs ?? {};
+  const out: Partial<Record<SealedTable, Date>> = {};
+  for (const t of Object.keys(DIGEST_FIELDS) as SealedTable[]) {
+    const d = typeof raw[t] === "string" ? new Date(raw[t] as string) : null;
+    if (d && !Number.isNaN(d.getTime())) out[t] = d;
+  }
+  return out;
+}
+
 export async function verifyRows(db: PrismaClient): Promise<RowsVerification> {
   const links = await db.securityAuditLog.findMany({
     where: { subjectRef: { not: null }, payload: { path: ["rowDigest"], not: { equals: null } } },
     orderBy: { sequence: "asc" },
-    select: { sequence: true, subjectRef: true, payload: true },
+    select: { sequence: true, subjectRef: true, payload: true, createdAt: true },
   });
-  const latest = new Map<string, { table: SealedTable; digest: string; version: number; sequence: bigint }>();
+  const latest = new Map<string, { table: SealedTable; digest: string; version: number; sequence: bigint; sealedAt: Date }>();
   for (const l of links) {
     const p = l.payload as { table?: SealedTable; rowDigest?: string; digestV?: number };
     if (!p.table || !p.rowDigest || !l.subjectRef) continue;
-    latest.set(`${p.table}:${l.subjectRef}`, { table: p.table, digest: p.rowDigest, version: p.digestV ?? 1, sequence: l.sequence });
+    latest.set(`${p.table}:${l.subjectRef}`, { table: p.table, digest: p.rowDigest, version: p.digestV ?? 1, sequence: l.sequence, sealedAt: l.createdAt });
   }
   const ids: Record<SealedTable, string[]> = { AccessLog: [], Infraction: [], AuditLog: [] };
   for (const [k, v] of latest) ids[v.table].push(k.split(":")[1]);
@@ -246,13 +264,15 @@ export async function verifyRows(db: PrismaClient): Promise<RowsVerification> {
   for (const part of chunk(ids.AuditLog, 1000))
     for (const r of await db.auditLog.findMany({ where: { id: { in: part } } })) rows.set(`AuditLog:${r.id}`, r);
 
-  const pruneCutoffs = await db.securityAuditLog.findMany({
-    where: { eventType: "DATA_PRUNING" },
-    select: { sequence: true },
-    orderBy: { sequence: "desc" },
-    take: 1,
-  });
-  const lastPrune = pruneCutoffs[0]?.sequence ?? BigInt(-1);
+  const prunings = (
+    await db.securityAuditLog.findMany({
+      where: { eventType: "DATA_PRUNING" },
+      select: { sequence: true, payload: true },
+      orderBy: { sequence: "asc" },
+    })
+  ).map((l) => ({ sequence: l.sequence, cutoffs: pruningCutoffs(l.payload) }));
+  const pruned = (table: SealedTable, sequence: bigint, sealedAt: Date) =>
+    prunings.some((p) => p.sequence > sequence && p.cutoffs[table] !== undefined && sealedAt < p.cutoffs[table]!);
 
   const mismatches: RowsVerification["mismatches"] = [];
   const missing: RowsVerification["missing"] = [];
@@ -260,8 +280,7 @@ export async function verifyRows(db: PrismaClient): Promise<RowsVerification> {
     const id = k.split(":")[1];
     const row = rows.get(k);
     if (!row) {
-      // Filas borradas por la depuración (eslabón DATA_PRUNING posterior al sello) son esperables.
-      if (v.sequence > lastPrune) missing.push({ table: v.table, id, sequence: v.sequence.toString() });
+      if (!pruned(v.table, v.sequence, v.sealedAt)) missing.push({ table: v.table, id, sequence: v.sequence.toString() });
       continue;
     }
     if (rowDigest(v.table, row, v.version) !== v.digest) mismatches.push({ table: v.table, id, sequence: v.sequence.toString() });

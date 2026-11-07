@@ -79,11 +79,14 @@ CREATE TRIGGER auditlog_guard BEFORE UPDATE OR DELETE ON "AuditLog"
   FOR EACH ROW EXECUTE FUNCTION sigte_append_only_guard();
 
 -- Infraction: solo cambian status/resolución; columnas probatorias inmutables.
+-- DELETE solo de infracciones cerradas cuya resolución superó la retención
+-- (la misma regla de la depuración); una infracción abierta no se borra nunca.
 CREATE FUNCTION sigte_infraction_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    IF COALESCE(OLD."resolvedAt", OLD."createdAt") > now() - interval '3 years' THEN
-      RAISE EXCEPTION 'SIGTE: Infraction dentro del periodo de retención' USING ERRCODE = 'P0001';
+    IF OLD."status" NOT IN ('RESOLVED', 'DISMISSED')
+       OR COALESCE(OLD."resolvedAt", OLD."createdAt") > now() - interval '3 years' THEN
+      RAISE EXCEPTION 'SIGTE: Infraction abierta o dentro del periodo de retención' USING ERRCODE = 'P0001';
     END IF;
     RETURN OLD;
   END IF;

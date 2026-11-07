@@ -27,6 +27,10 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sigte_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON "SecurityAuditLog" FROM sigte_app;
 -- Bitácoras probatorias: sin TRUNCATE (los triggers controlan UPDATE/DELETE).
 REVOKE TRUNCATE ON "AccessLog", "Infraction", "AuditLog" FROM sigte_app;
+-- AccessLog y AuditLog nunca se actualizan: sin UPDATE (RT-06, INSERT/SELECT).
+-- Su DELETE queda solo para la depuración y el trigger lo limita a lo que
+-- superó la retención. Infraction conserva UPDATE para el estado de resolución.
+REVOKE UPDATE ON "AccessLog", "AuditLog" FROM sigte_app;
 -- La tabla de migraciones solo la usa el propietario.
 REVOKE ALL ON "_prisma_migrations" FROM sigte_app;
 

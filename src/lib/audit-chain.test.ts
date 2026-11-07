@@ -6,6 +6,7 @@ import {
   genesisHash,
   rowDigest,
   verifyChain,
+  verifyRows,
   type ChainEvent,
 } from "./audit-chain";
 
@@ -125,5 +126,54 @@ describe("rowDigest", () => {
 
   it("trata undefined y null igual (createMany vs. fila leída)", () => {
     expect(rowDigest("AccessLog", { ...row, note: undefined })).toBe(rowDigest("AccessLog", row));
+  });
+});
+
+describe("verifyRows: filas faltantes tras depurar ([val.] RQ-04)", () => {
+  const sealedAt = new Date("2026-01-10T12:00:00Z");
+  const sealLink = {
+    sequence: 5n,
+    subjectRef: "00000000-0000-4000-8000-0000000000a1",
+    payload: { table: "AccessLog", rowDigest: "d", digestV: 3 },
+    createdAt: sealedAt,
+  };
+
+  /** Cadena con un acceso sellado que ya no existe y los eslabones DATA_PRUNING indicados. */
+  function db(prunings: { sequence: bigint; payload: Record<string, unknown> }[]) {
+    return {
+      securityAuditLog: {
+        findMany: async ({ where }: { where: { eventType?: string } }) =>
+          where.eventType === "DATA_PRUNING" ? prunings : [sealLink],
+      },
+      accessLog: { findMany: async () => [] },
+      infraction: { findMany: async () => [] },
+      auditLog: { findMany: async () => [] },
+    } as unknown as Parameters<typeof verifyRows>[0];
+  }
+
+  it("sin depuración, una fila borrada se reporta", async () => {
+    const r = await verifyRows(db([]));
+    expect(r.valid).toBe(false);
+    expect(r.missing).toHaveLength(1);
+  });
+
+  it("acepta la fila si una depuración posterior la cubre con su corte", async () => {
+    const r = await verifyRows(db([{ sequence: 9n, payload: { cutoffs: { AccessLog: "2026-02-01T00:00:00Z" } } }]));
+    expect(r.valid).toBe(true);
+  });
+
+  it("no basta con una depuración posterior si el corte es anterior al sello", async () => {
+    const r = await verifyRows(db([{ sequence: 9n, payload: { cutoffs: { AccessLog: "2025-12-01T00:00:00Z" } } }]));
+    expect(r.missing).toHaveLength(1);
+  });
+
+  it("ignora depuraciones anteriores al sello y cortes de otras tablas", async () => {
+    const r = await verifyRows(
+      db([
+        { sequence: 2n, payload: { cutoffs: { AccessLog: "2027-01-01T00:00:00Z" } } },
+        { sequence: 9n, payload: { cutoffs: { Infraction: "2027-01-01T00:00:00Z" } } },
+      ])
+    );
+    expect(r.missing).toHaveLength(1);
   });
 });
