@@ -1,6 +1,9 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "crypto";
 import { dataKeyFor, dataKeyId, key } from "./keys";
 
+/** Etiqueta GCM completa (128 bits). */
+const TAG_BYTES = 16;
+
 /**
  * Cifrado de campo (RT-04 / RQ-10, Fase 5).
  *
@@ -12,7 +15,7 @@ import { dataKeyFor, dataKeyId, key } from "./keys";
  */
 export function encryptField(plaintext: string, aad: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key("DATA_ENCRYPTION_KEY").subarray(0, 32), iv);
+  const cipher = createCipheriv("aes-256-gcm", key("DATA_ENCRYPTION_KEY").subarray(0, 32), iv, { authTagLength: TAG_BYTES });
   cipher.setAAD(Buffer.from(aad, "utf8"));
   const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -26,9 +29,13 @@ export function decryptField(stored: string, aad: string): string {
   const [, keyId, iv, ct, tag] = parts;
   const dataKey = dataKeyFor(keyId);
   if (!dataKey) throw new Error(`Clave de cifrado ${keyId} no disponible`);
-  const decipher = createDecipheriv("aes-256-gcm", dataKey.subarray(0, 32), Buffer.from(iv, "base64url"));
+  // Fase 12 (Semgrep gcm-no-tag-length): exige la etiqueta completa de 16 bytes;
+  // sin authTagLength, GCM aceptaría una etiqueta truncada y facilitaría falsificar.
+  const authTag = Buffer.from(tag, "base64url");
+  if (authTag.length !== TAG_BYTES) throw new Error("Etiqueta de autenticación inválida");
+  const decipher = createDecipheriv("aes-256-gcm", dataKey.subarray(0, 32), Buffer.from(iv, "base64url"), { authTagLength: TAG_BYTES });
   decipher.setAAD(Buffer.from(aad, "utf8"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  decipher.setAuthTag(authTag);
   return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
 }
 

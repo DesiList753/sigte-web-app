@@ -50,3 +50,14 @@ describe("blindIndex", () => {
     expect(blindIndex("plate", "BBCL12")).not.toBe(blindIndex("rut", "BBCL12"));
   });
 });
+
+describe("AES-GCM con etiqueta completa (Fase 12, Semgrep gcm-no-tag-length)", () => {
+  it("rechaza una etiqueta truncada", async () => {
+    const { encryptField, decryptField } = await import("./crypto");
+    const stored = encryptField("BBCL12", "vehicle:x:plate");
+    const parts = stored.split(":");
+    const truncated = Buffer.from(parts[4], "base64url").subarray(0, 4).toString("base64url");
+    expect(() => decryptField([...parts.slice(0, 4), truncated].join(":"), "vehicle:x:plate")).toThrow();
+    expect(decryptField(stored, "vehicle:x:plate")).toBe("BBCL12");
+  });
+});

@@ -1,36 +1,117 @@
 name: CI
 
+# Fase 12 (RT-09 / RQ-09): cada job es un check obligatorio para fusionar a
+# main (reglas de protección de rama en ismv-dev/sigte-web-app). Las actions
+# van fijadas por SHA y las imágenes por versión.
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Valores ficticios (CI nunca sirve tráfico real): todas las claves existen,
+  # tienen 32 bytes y son distintas entre sí, como exige assertKeys().
+  JWT_SECRET: "ci-only-fake-jwt-secret-0000000000000000000000000000000000000001"
+  QR_SECRET: "1111111111111111111111111111111111111111111111111111111111111111"
+  DATA_ENCRYPTION_KEY: "2222222222222222222222222222222222222222222222222222222222222222"
+  BLIND_INDEX_KEY: "3333333333333333333333333333333333333333333333333333333333333333"
+  AUDIT_HMAC_KEY: "4444444444444444444444444444444444444444444444444444444444444444"
+  ANON_COOKIE_KEY: "5555555555555555555555555555555555555555555555555555555555555555"
+  CRON_SECRET: "ci-only-fake-cron-secret"
+  # Claves de prueba públicas de Cloudflare Turnstile (siempre aprueban).
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA"
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA"
 
 jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: "postgresql://user:pass@localhost:5432/sigte_ci"
-      DIRECT_URL: "postgresql://user:pass@localhost:5432/sigte_ci"
-      # Valor ficticio solo para que el build no falle (requireSecret exige que
-      # exista en producción). Nunca se usa para servir trafico real desde CI.
-      JWT_SECRET: "ci-only-fake-secret-not-used-in-production-32chars"
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/sigte_ci?sslmode=require"
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/sigte_ci?sslmode=require"
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 9
-
-      - uses: actions/setup-node@v4
+          version: 11.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
-
       - run: pnpm install --frozen-lockfile
-
       - run: pnpm exec tsc --noEmit
-
       - run: pnpm lint
-
       - run: pnpm test
-
       - run: pnpm build
+
+  # Postgres real con migraciones, triggers y el rol restringido sigte_app:
+  # anti-replay (RQ-05), bitácoras append-only y cadena (RQ-04), depuración y
+  # ausencia de datos en claro (RQ-10), limitador por capas (RT-07) y LPR (RQ-08).
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: owner
+          POSTGRES_DB: sigte
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sigte"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      OWNER_URL: "postgresql://postgres:owner@localhost:5432/sigte"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migraciones (propietario)
+        run: pnpm prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ env.OWNER_URL }}
+          DIRECT_URL: ${{ env.OWNER_URL }}
+      - name: Rol restringido sigte_app (prisma/sql/roles.sql)
+        run: psql "$OWNER_URL" -v ON_ERROR_STOP=1 -v app_password="'app'" -f prisma/sql/roles.sql
+      - run: pnpm test:integration
+        env:
+          DATABASE_URL: "postgresql://sigte_app:app@localhost:5432/sigte"
+          DIRECT_URL: ${{ env.OWNER_URL }}
+
+  # SCA: 0 vulnerabilidades altas o críticas, también en devDependencies.
+  sca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: pnpm audit --audit-level high
+
+  # Secretos en TODO el historial (fetch-depth: 0).
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --redact --exit-code 1
+
+  # SAST con reglas de seguridad (tsc y ESLint son compuertas de calidad, no SAST).
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: >-
+          docker run --rm -v "$PWD:/src" semgrep/semgrep:1.95.0 semgrep scan
+          --config p/typescript --config p/owasp-top-ten --config p/secrets
+          --exclude node_modules --exclude .next --error

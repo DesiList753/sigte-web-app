@@ -9,5 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Las pruebas contra Postgres real van aparte: pnpm test:integration.
+    exclude: ["**/node_modules/**", "src/integration/**"],
   },
 });

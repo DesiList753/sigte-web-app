@@ -1,0 +1,24 @@
+# Detección de secretos (Fase 12, RT-09 / RQ-09). Reglas por defecto de
+# gitleaks más una lista permitida acotada a valores que no son secretos.
+title = "S.I.G.T.E."
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholders, claves de prueba públicas y datos de tests"
+paths = [
+  # Pruebas unitarias y de integración: contraseñas y UUID ficticios.
+  '''(^|/)[^/]+\.test\.ts$''',
+  '''^src/integration/''',
+  '''^src/test/''',
+]
+regexes = [
+  # Placeholders de .env.example ("cambia-esto-…").
+  '''cambia-esto-[a-z0-9-]+''',
+  # Claves de prueba públicas de Cloudflare Turnstile.
+  '''1x0{20,}AA''',
+  '''XXXX\.DUMMY\.TOKEN\.XXXX''',
+  # Valores ficticios del workflow de CI.
+  '''ci-only-fake-[a-z0-9-]+''',
+]

@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
     "seed": "tsx prisma/seed.ts",
     "platform:admin": "tsx scripts/create-super-admin.ts",
     "db:studio": "prisma studio",
@@ -46,7 +47,7 @@
     "clsx": "^2.1.1",
     "jose": "^6.2.4",
     "lucide-react": "^0.468.0",
-    "next": "^16.2.12",
+    "next": "^16.4.3",
     "next-themes": "^0.4.6",
     "qrcode": "^1.5.4",
     "radix-ui": "^1.6.7",
@@ -57,7 +58,7 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
@@ -66,12 +67,13 @@
     "@types/react-dom": "^19.2.3",
     "autoprefixer": "^10.5.4",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.2.12",
+    "eslint-config-next": "16.4.3",
     "postcss": "^8.5.23",
     "prisma": "^6.19.3",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.23.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.10"
+    "vite": "^8.3.5",
+    "vitest": "^4.1.12"
   }
 }

@@ -1,0 +1,17 @@
+# Fase 12 (RT-09): actualizaciones semanales de dependencias y de actions.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Igual que minimumReleaseAge de pnpm: no propone versiones con menos de 7 días.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

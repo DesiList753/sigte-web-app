@@ -1,6 +1,21 @@
 packages:
   - '.'
 
+# Fase 12 (RT-09): endurecimiento de la cadena de suministro. Una versión recién
+# publicada no se instala hasta 7 días después (ventana para detectar paquetes
+# comprometidos), no se aceptan dependencias transitivas desde git/URL y no se
+# acepta una versión con menos garantías de procedencia que la anterior.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+# Versiones antiguas (anteriores a que el proyecto firmara procedencia) que
+# arrastran dependencias de terceros. Revisadas a mano; fijadas por versión.
+trustPolicyExclude:
+  - chokidar@4.0.3
+  - eslint-import-resolver-typescript@3.10.1
+  - semver@6.3.1
+  - undici-types@6.21.0
+
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
@@ -8,3 +23,15 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+
+# Fase 12 (RT-09 / RQ-09): versiones corregidas de dependencias transitivas con
+# CVE alta o crítica. Revisar al actualizar los paquetes que las traen.
+overrides:
+  'brace-expansion@<2': ^1.1.21
+  'brace-expansion@>=5': ^5.0.12
+  'js-yaml@4': ^4.3.2
+  'nanoid@3': ^3.3.20
+  source-map-js: ^1.2.2
+  vite: ^8.3.5
+  # @prisma/config 6.19.3 fija deepmerge-ts 7.1.5 (GHSA de prototype pollution).
+  deepmerge-ts: ^8.0.2
