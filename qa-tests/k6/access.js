@@ -40,7 +40,7 @@ function login() {
   loggedIn = res.status === 200;
 }
 
-export default function () {
+export default function guardAccess() {
   if (!loggedIn) login();
   const plate = PLATES[(__VU + __ITER) % PLATES.length];
   const direction = __ITER % 2 === 0 ? "IN" : "OUT";

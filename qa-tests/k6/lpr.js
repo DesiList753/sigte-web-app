@@ -31,7 +31,7 @@ export function setup() {
   if (KEYS.length === 0) throw new Error("Define LPR_KEY o LPR_KEYS");
 }
 
-export default function () {
+export default function lprCapture() {
   const key = KEYS[__ITER % KEYS.length];
   const res = http.post(
     `${BASE_URL}/api/access/lpr`,
