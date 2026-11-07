@@ -22,9 +22,6 @@ export const SEVERITY: Record<SecurityEventType, SecuritySeverity> = {
   LPR_OFFLINE: "MEDIUM",
   LPR_ONLINE: "LOW",
   PII_VIEW: "HIGH",
-  STOLEN_VEHICLE_ACCESS_ATTEMPT: "CRITICAL",
-  ACCESS_OVERRIDDEN: "HIGH",
-  DRIVER_VERIFY_FAILED: "LOW",
 };
 
 export type SecurityEventInput = {

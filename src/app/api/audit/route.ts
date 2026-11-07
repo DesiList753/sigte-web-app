@@ -13,7 +13,7 @@ export const GET = withTenant(
     });
     // Solo el estado de la última verificación global, sin detalles de otras organizaciones.
     const integrity = await lastIntegrity(prisma);
-    return NextResponse.json({ logs, integrity: integrity && { valid: integrity.valid, verifiedAt: integrity.verifiedAt, source: integrity.source } });
+    return NextResponse.json({ logs, integrity: integrity && { valid: integrity.valid, verifiedAt: integrity.verifiedAt } });
   },
   { roles: ["ADMIN"] }
 );

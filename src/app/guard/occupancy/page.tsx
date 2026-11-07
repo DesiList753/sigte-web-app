@@ -243,7 +243,7 @@ export default function GuardLive() {
                   </td>
                   <td style={{ textAlign: "right" }}>
                     <Badge kind={v.veredicto === "ALLOW" ? "go" : "no"}>
-                      {v.veredicto === "ALLOW" ? "Autorizado" : v.motivo === "VEHICULO_ROBADO" ? "Encargo por robo" : "Denegado"}
+                      {v.veredicto === "ALLOW" ? "Autorizado" : "Denegado"}
                     </Badge>
                   </td>
                 </tr>

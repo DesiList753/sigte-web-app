@@ -1,7 +1,6 @@
 import { randomUUID } from "crypto";
 import { blindIndex, decryptField, encryptField } from "./crypto";
 import { maskName, maskPlate, normalizePlate } from "./masking";
-import { evaluateVehicleAccess, GUARD_REASON } from "./access-verdict";
 import { cleanRut, formatRut } from "./rut";
 
 /**
@@ -29,7 +28,7 @@ export function plateWhere(organizationId: string, plate: string) {
   return { organizationId_activePlateIndex: { organizationId, activePlateIndex: plateIndexFor(organizationId, plate) } };
 }
 
-/** Todos los vehículos con esa patente, incluidos los archivados (historial, encargos por robo). */
+/** Todos los vehículos con esa patente, incluidos los archivados (historial). */
 export function plateHistoryWhere(organizationId: string, plate: string) {
   return { organizationId, plateIndex: plateIndexFor(organizationId, plate) };
 }
@@ -83,9 +82,7 @@ export function readRut(u: { id: string; rutCipher: string | null }): string | n
 export type GuardVerdict = {
   veredicto: "ALLOW" | "DENY";
   autorizado: boolean;
-  motivo?: (typeof GUARD_REASON)[keyof typeof GUARD_REASON];
-  /** true si el ingreso se puede forzar con MANUAL + nota (C4); nunca ante un robo. */
-  forzable?: boolean;
+  motivo?: "VEHICULO_NO_AUTORIZADO";
   nombreApellido: string;
   patenteEnmascarada: string;
   /** Marca, modelo y color: no identifican a la persona y ayudan a cotejar el vehículo físico. */
@@ -100,7 +97,6 @@ export const GUARD_VERDICT_KEYS: readonly (keyof GuardVerdict)[] = [
   "veredicto",
   "autorizado",
   "motivo",
-  "forzable",
   "nombreApellido",
   "patenteEnmascarada",
   "vehiculo",
@@ -112,7 +108,6 @@ type VerdictInput = {
   id: string;
   plateCipher: string;
   authorized: boolean;
-  stolen?: boolean;
   make: string | null;
   model: string | null;
   color: string | null;
@@ -121,20 +116,15 @@ type VerdictInput = {
 };
 
 export function toGuardVerdict(v: VerdictInput): GuardVerdict {
-  const ownerActive = v.owner.memberships?.[0]?.active ?? true;
-  const result = evaluateVehicleAccess({ stolen: !!v.stolen, authorized: v.authorized, ownerActive });
   const verdict: GuardVerdict = {
-    veredicto: result.verdict,
-    autorizado: result.verdict === "ALLOW",
+    veredicto: v.authorized ? "ALLOW" : "DENY",
+    autorizado: v.authorized,
     nombreApellido: maskName(v.owner.name),
     patenteEnmascarada: maskedPlateOf(v),
     vehiculo: [[v.make, v.model].filter(Boolean).join(" "), v.color].filter(Boolean).join(" · "),
     vehicleRef: v.id,
     bloque: v.currentBlock ? { id: v.currentBlock.id, name: v.currentBlock.name } : null,
   };
-  if (result.verdict === "DENY") {
-    verdict.motivo = GUARD_REASON[result.reason];
-    verdict.forzable = result.overridable;
-  }
+  if (!v.authorized) verdict.motivo = "VEHICULO_NO_AUTORIZADO";
   return verdict;
 }

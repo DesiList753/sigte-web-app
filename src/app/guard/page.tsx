@@ -12,8 +12,7 @@ import { useFeature } from "@/components/PlanContext";
 type Verdict = {
   veredicto: "ALLOW" | "DENY";
   autorizado: boolean;
-  motivo?: "VEHICULO_ROBADO" | "VEHICULO_NO_AUTORIZADO" | "MIEMBRO_INACTIVO";
-  forzable?: boolean;
+  motivo?: "VEHICULO_NO_AUTORIZADO";
   nombreApellido: string;
   patenteEnmascarada: string;
   vehiculo: string;
@@ -21,9 +20,7 @@ type Verdict = {
   bloque: { id: string; name: string } | null;
 };
 const MOTIVO: Record<NonNullable<Verdict["motivo"]>, string> = {
-  VEHICULO_ROBADO: "Vehículo con encargo por robo: no permitir el ingreso y avisar a Seguridad",
   VEHICULO_NO_AUTORIZADO: "Vehículo no autorizado",
-  MIEMBRO_INACTIVO: "El titular no está activo en la organización",
 };
 type Block = {
   id: string;
@@ -114,41 +111,6 @@ export default function GuardAccess() {
         toast.success(direction === "IN" ? "Ingreso registrado" : "Salida registrada");
         setQuery("");
         setResult(null);
-        refreshParking();
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** Ingreso forzado (C4): MANUAL + motivo; nunca disponible ante un robo. */
-  async function forceEntry() {
-    if (!result?.verdict?.forzable) return;
-    const note = window.prompt("Motivo del ingreso forzado (queda registrado en la bitácora):")?.trim();
-    if (!note || note.length < 5) {
-      if (note !== undefined) toast.error("Indica un motivo de al menos 5 caracteres");
-      return;
-    }
-    setBusy(true);
-    try {
-      const r = await fetch("/api/access", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          method: "MANUAL",
-          vehicleId: result.verdict.vehicleRef,
-          direction: "IN",
-          note,
-          blockId: selectedBlock || undefined,
-        }),
-      });
-      const data = await r.json();
-      if (!r.ok) toast.error(data.error ?? "No se pudo registrar");
-      else {
-        toast.success("Ingreso forzado registrado");
-        setQuery("");
-        setResult(null);
-        setIdentifiedBy(null);
         refreshParking();
       }
     } finally {
@@ -264,7 +226,6 @@ export default function GuardAccess() {
         {result?.verdict && (
           <VerdictCard
             verdict={result.verdict}
-            onForce={forceEntry}
             blocks={blocks}
             defaultBlock={defaultBlock}
             selectedBlock={selectedBlock}
@@ -281,7 +242,6 @@ export default function GuardAccess() {
 
 function VerdictCard({
   verdict,
-  onForce,
   blocks,
   defaultBlock,
   selectedBlock,
@@ -291,7 +251,6 @@ function VerdictCard({
   onOut,
 }: {
   verdict: Verdict;
-  onForce: () => void;
   blocks: Block[];
   defaultBlock?: Block;
   selectedBlock: string;
@@ -401,11 +360,6 @@ function VerdictCard({
           <I name="login" size={18} />
           Registrar ingreso
         </button>
-        {!allow && !inside && verdict.forzable && (
-          <button className="btn lg" style={{ flex: 1 }} onClick={onForce} disabled={busy}>
-            Forzar ingreso…
-          </button>
-        )}
         <button
           className="btn lg"
           style={{ flex: 1 }}

@@ -131,7 +131,7 @@ function GuardSearchInner() {
                   <td style={{ textAlign: "right" }}>
                     <div className="col" style={{ gap: 4, alignItems: "flex-end" }}>
                       <Badge kind={v.veredicto === "ALLOW" ? "go" : "no"}>
-                        {v.veredicto === "ALLOW" ? "Autorizado" : v.motivo === "VEHICULO_ROBADO" ? "Encargo por robo" : "Denegado"}
+                        {v.veredicto === "ALLOW" ? "Autorizado" : "Denegado"}
                       </Badge>
                       {v.bloque ? (
                         <Badge kind="info">{v.bloque.name}</Badge>

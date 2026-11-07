@@ -28,7 +28,7 @@ export function actorRef(userId: string) {
   return pseudonymRef("actor", userId);
 }
 
-/** Actor de las tareas automáticas (cron, depuración, anclaje). */
+/** Actor de las tareas automáticas (cron de depuración). */
 export const SYSTEM_ACTOR_REF = () => pseudonymRef("actor", "system");
 
 /**
@@ -47,7 +47,7 @@ export async function recordAudit(tx: Prisma.TransactionClient, input: AuditInpu
   return log;
 }
 
-/** Sella un acceso recién creado (ACCESS_REGISTERED o ACCESS_OVERRIDDEN). */
+/** Sella un acceso recién creado (ACCESS_REGISTERED). */
 export async function sealAccess(
   tx: Prisma.TransactionClient,
   log: AccessLog,

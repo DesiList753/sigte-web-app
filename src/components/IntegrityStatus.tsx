@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 
-export type IntegrityInfo = { valid: boolean; verifiedAt: string; source: "manual" | "cron" } | null;
+export type IntegrityInfo = { valid: boolean; verifiedAt: string } | null;
 
 /**
  * Estado de la cadena de auditoría inmutable (Fase 3). En la plataforma
@@ -45,7 +45,7 @@ export function IntegrityStatus({ status, canVerify }: { status: IntegrityInfo; 
         {!shown
           ? "Integridad de la bitácora: aún sin verificar"
           : shown.valid
-          ? `Bitácora íntegra · verificada ${formatDate(shown.verifiedAt)}${shown.source === "cron" ? " (automática)" : ""}`
+          ? `Bitácora íntegra · verificada ${formatDate(shown.verifiedAt)}`
           : `Se detectó una alteración en la bitácora · ${formatDate(shown.verifiedAt)}`}
       </span>
       {canVerify && (

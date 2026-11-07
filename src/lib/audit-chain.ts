@@ -11,27 +11,18 @@ import { key } from "./keys";
  * D_n incluye la secuencia, el tipo de evento, la organización, el actor
  * seudónimo, el sujeto y la marca temporal, así que reordenar, cambiar de
  * organización o reasignar un eslabón rompe la cadena. Sin K_audit no se
- * puede recalcular ni el génesis. El truncamiento de la cola lo detecta el
- * anclaje externo diario (Fase 10).
+ * puede recalcular ni el génesis. El truncamiento de la cola (borrar los últimos
+ * eslabones) no se detecta: no hay anclaje externo (limitación declarada).
  */
 
 export type ChainEventType =
   | "ACCESS_REGISTERED"
-  | "ACCESS_OVERRIDDEN"
   | "INFRACTION_CREATED"
   | "INFRACTION_STATUS_CHANGED"
   | "ADMIN_ACTION"
   | "SECURITY_EVENT"
   | "DATA_PRUNING"
-  | "DATA_IMPORT"
-  | "DATA_EXPORT"
-  | "CHAIN_ANCHOR"
-  | "CHAIN_VERIFIED"
-  | "VEHICLE_REPORTED_STOLEN"
-  | "STOLEN_VEHICLE_ACCESS_ATTEMPT"
-  | "VEHICLE_THEFT_RESOLVED"
-  | "SECONDARY_DRIVER_GRANTED"
-  | "SECONDARY_DRIVER_REVOKED";
+  | "CHAIN_VERIFIED";
 
 export type ChainEvent = {
   eventType: ChainEventType;
