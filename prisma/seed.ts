@@ -105,7 +105,7 @@ const PLANS: {
 }[] = [
   { code: "basico", name: "Básico", maxUsers: 100, maxGuards: 2, maxBlocks: 3, maxVehicles: 150, features: ["QR"] },
   { code: "profesional", name: "Profesional", maxUsers: 1000, maxGuards: 10, maxBlocks: 10, maxVehicles: 1500, features: ["QR", "INFRACTIONS"] },
-  { code: "institucional", name: "Institucional", maxUsers: null, maxGuards: null, maxBlocks: null, maxVehicles: null, features: ["QR", "INFRACTIONS", "REPORTS"] },
+  { code: "institucional", name: "Institucional", maxUsers: null, maxGuards: null, maxBlocks: null, maxVehicles: null, features: ["QR", "INFRACTIONS", "REPORTS", "LPR"] },
 ];
 
 const SUPER_ADMIN: UserDef = {

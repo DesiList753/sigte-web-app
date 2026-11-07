@@ -130,6 +130,8 @@ export async function appendChainBatch(tx: Prisma.TransactionClient, events: Cha
 export const DIGEST_FIELDS = {
   AccessLog: {
     1: ["id", "organizationId", "vehicleId", "userId", "guardId", "method", "direction", "blockId", "timestamp", "authorized", "note"],
+    // Fase 9: capturas LPR (dispositivo e idempotencia). Los sellos v1 siguen verificándose con v1.
+    2: ["id", "organizationId", "vehicleId", "userId", "guardId", "method", "direction", "blockId", "timestamp", "authorized", "note", "lprDeviceId", "lprCaptureId"],
   },
   Infraction: {
     1: ["id", "organizationId", "vehicleId", "userId", "guardId", "type", "description", "status", "createdAt", "resolvedById", "resolvedAt", "resolution", "evidenceUrl"],
@@ -140,7 +142,7 @@ export const DIGEST_FIELDS = {
 } as const;
 
 export type SealedTable = keyof typeof DIGEST_FIELDS;
-export const DIGEST_VERSION: Record<SealedTable, number> = { AccessLog: 1, Infraction: 1, AuditLog: 1 };
+export const DIGEST_VERSION: Record<SealedTable, number> = { AccessLog: 2, Infraction: 1, AuditLog: 1 };
 
 export function rowDigest(table: SealedTable, row: Record<string, unknown>, version = DIGEST_VERSION[table]): string {
   const fields = (DIGEST_FIELDS[table] as Record<number, readonly string[]>)[version];

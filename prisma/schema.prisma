@@ -35,6 +35,7 @@ enum PlanFeature {
   INFRACTIONS
   REPORTS
   QR
+  LPR
 }
 
 enum AuditAction {
@@ -56,6 +57,7 @@ enum AuditEntity {
   INFRACTION
   PLAN
   EVENT
+  LPR_DEVICE
 }
 
 enum EventKind {
@@ -127,21 +129,22 @@ model Organization {
   infractions   Infraction[]
   notifications Notification[]
   auditLogs     AuditLog[]
+  lprDevices    LprDevice[]
 }
 
 model User {
-  id                  String    @id @default(uuid()) @db.Uuid
-  email               String    @unique
-  passwordHash        String
-  name                String
-  platformAdmin       Boolean   @default(false)
-  phone               String?
+  id                 String   @id @default(uuid()) @db.Uuid
+  email              String   @unique
+  passwordHash       String
+  name               String
+  platformAdmin      Boolean  @default(false)
+  phone              String?
   // RUT cifrado (AES-256-GCM, AAD "user:<id>:rut") e índice ciego global (Fase 5).
-  rutCipher           String?
-  rutIndex            String?   @unique
-  lastOrganizationId  String?   @db.Uuid
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  rutCipher          String?
+  rutIndex           String?  @unique
+  lastOrganizationId String?  @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   memberships         Membership[]
   vehicles            Vehicle[]
@@ -239,6 +242,7 @@ model ParkingBlock {
   vehicles    Vehicle[]
   accessLogs  AccessLog[]
   eventBlocks ParkingEventBlock[]
+  lprDevices  LprDevice[]
 
   @@unique([organizationId, name])
 }
@@ -308,9 +312,38 @@ model AccessLog {
   timestamp      DateTime        @default(now())
   authorized     Boolean         @default(true)
   note           String?
+  // Captura de una cámara LPR (Fase 9): sin guardia, con idempotencia por captura.
+  lprDeviceId    String?         @db.Uuid
+  lprDevice      LprDevice?      @relation(fields: [lprDeviceId], references: [id], onDelete: Restrict)
+  lprCaptureId   String?
 
+  @@unique([lprDeviceId, lprCaptureId])
   @@index([organizationId, timestamp])
   @@index([vehicleId])
+}
+
+// Cámara LPR de una portería (Fase 9, D4). Se autentica con una clave propia de
+// 256 bits (`sigte_lpr_<prefijo>_<secreto>`): en la BD solo queda su SHA-256.
+model LprDevice {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  name           String
+  gateLabel      String
+  blockId        String?       @db.Uuid
+  block          ParkingBlock? @relation(fields: [blockId], references: [id], onDelete: SetNull)
+  keyPrefix      String        @unique
+  keyHash        String
+  active         Boolean       @default(true)
+  // Último estado informado: las transiciones generan LPR_ONLINE / LPR_OFFLINE.
+  online         Boolean       @default(false)
+  lastSeenAt     DateTime?
+  lastLatencyMs  Int?
+  revokedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  accessLogs     AccessLog[]
+
+  @@index([organizationId])
 }
 
 enum InfractionType {

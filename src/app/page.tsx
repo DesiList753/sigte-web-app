@@ -41,6 +41,7 @@ const PLAN_FEATURES: { key: PlanFeature; label: string }[] = [
   { key: "QR", label: "Acceso con QR" },
   { key: "INFRACTIONS", label: "Infracciones" },
   { key: "REPORTS", label: "Reportes y exportación" },
+  { key: "LPR", label: "Lectura de patentes (LPR)" },
 ];
 
 function limitText(max: number | null, one: string, many: string) {

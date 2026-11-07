@@ -17,6 +17,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   INFRACTION: "Infracción",
   PLAN: "Plan",
   EVENT: "Evento",
+  LPR_DEVICE: "Cámara LPR",
 };
 
 const DETAIL_LABEL: Record<string, string> = {
@@ -36,6 +37,8 @@ const DETAIL_LABEL: Record<string, string> = {
   slug: "Slug",
   active: "Activo",
   fields: "Campos",
+  gateLabel: "Portería",
+  key: "Clave",
 };
 
 const DETAIL_ORDER = Object.keys(DETAIL_LABEL);

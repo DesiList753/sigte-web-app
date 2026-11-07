@@ -34,6 +34,7 @@ const FEATURE_TEXT: Record<PlanFeature, string> = {
   QR: "el acceso con QR",
   INFRACTIONS: "las infracciones",
   REPORTS: "los reportes",
+  LPR: "las cámaras LPR",
 };
 
 export function limitKindFor(role: Role): LimitKind {

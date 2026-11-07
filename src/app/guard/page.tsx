@@ -48,10 +48,44 @@ export default function GuardAccess() {
   const [selectedBlock, setSelectedBlock] = useState<string>(""); // "" = usar default
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const lprEnabled = useFeature("LPR");
+  // Porterías con la cámara LPR fuera de línea (Fase 9, RQ-08): sin señal > 5 s.
+  const [lprOffline, setLprOffline] = useState<string[]>([]);
 
   useEffect(() => {
     refreshParking();
   }, []);
+
+  useEffect(() => {
+    if (!lprEnabled) return;
+    let alive = true;
+    let wasOffline = false;
+    async function poll() {
+      try {
+        const r = await fetch("/api/lpr-devices/status");
+        if (!r.ok || !alive) return;
+        const data: { devices: { gateLabel: string; online: boolean }[] } = await r.json();
+        const gates = data.devices.filter((d) => !d.online).map((d) => d.gateLabel);
+        setLprOffline(gates);
+        // Al caer la cámara, la caseta pasa sola al método de contingencia.
+        if (gates.length > 0 && !wasOffline) {
+          performance.mark("sigte:lpr-offline-shown");
+          setMode(qrEnabled ? "qr" : "uid");
+          setResult(null);
+          setQuery("");
+        }
+        wasOffline = gates.length > 0;
+      } catch {
+        // Sin red: el próximo ciclo vuelve a intentar.
+      }
+    }
+    poll();
+    const timer = setInterval(poll, 2000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [lprEnabled, qrEnabled]);
 
   async function refreshParking() {
     const r = await fetch("/api/parking").then((r) => r.json());
@@ -160,6 +194,12 @@ export default function GuardAccess() {
           <div style={{ flex: 1, minWidth: 180 }}>
             <Metric label="Capacidad total" icon="barrier" value={totals.capacity} sub="suma de bloques" />
           </div>
+        </div>
+      )}
+
+      {lprOffline.length > 0 && (
+        <div className="callout warn" style={{ padding: "10px 14px", fontSize: 13.5 }}>
+          <strong>LPR fuera de línea: usar QR o credencial.</strong> {lprOffline.join(", ")}
         </div>
       )}
 

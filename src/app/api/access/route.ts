@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { memberByCredential } from "@/lib/members";
 import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
-import { findBlockingEventForBlock } from "@/lib/events";
+import { checkAccessBlock } from "@/lib/access-rules";
 import { featureBlock } from "@/lib/plan";
 import { verifyQrToken } from "@/lib/qr";
 import { actorRef, sealAccess } from "@/lib/audit";
@@ -115,6 +115,7 @@ async function findVehicle(body: AccessBody, organizationId: string, qrVehicleId
 
 export const POST = withTenant(
   async (req, { session }) => {
+    const started = performance.now();
     const parsed = await parseJson(req, accessSchema);
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
@@ -145,32 +146,9 @@ export const POST = withTenant(
     const vehicle = await findVehicle(body, organizationId, qr?.vehicleId);
     if (!vehicle) return jsonError(404, "Vehículo no encontrado");
 
-    let blockToAssign = body.blockId ?? null;
-    if (body.direction === "IN" && !blockToAssign) {
-      const org = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: { defaultBlockId: true },
-      });
-      blockToAssign = org?.defaultBlockId ?? null;
-    }
-
-    if (blockToAssign) {
-      const block = await prisma.parkingBlock.findFirst({ where: { id: blockToAssign, organizationId, archivedAt: null } });
-      if (!block) return jsonError(404, "Bloque no encontrado");
-      if (body.direction === "IN") {
-        if (block.active === false) {
-          return jsonError(409, `El bloque ${block.name} tiene el ingreso desactivado`);
-        }
-        const blockingEvent = await findBlockingEventForBlock(organizationId, block.id);
-        if (blockingEvent) {
-          return jsonError(409, `Ingreso cerrado en ${block.name} por evento: ${blockingEvent.title}`);
-        }
-        const occupied = await prisma.vehicle.count({ where: { currentBlockId: block.id } });
-        if (occupied >= block.capacity) {
-          return jsonError(409, `Bloque ${block.name} lleno (${occupied}/${block.capacity})`);
-        }
-      }
-    }
+    const blockCheck = await checkAccessBlock(organizationId, body.direction, body.blockId ?? null);
+    if (!blockCheck.ok) return jsonError(blockCheck.status, blockCheck.message);
+    const blockToAssign = blockCheck.block?.id ?? null;
 
     let warning: string | undefined;
     if (body.direction === "IN" && !vehicle.authorized) {
@@ -236,7 +214,8 @@ export const POST = withTenant(
 
     return NextResponse.json(
       { log: { ...log, vehicle: toVehicleJSON(vehicle, session.role === "GUARD" ? "masked" : "full") }, authorized: vehicle.authorized, warning },
-      { status: 201 }
+      // RQ-01: latencia medida en servidor (incluye el candado de la cadena).
+      { status: 201, headers: { "Server-Timing": `app;dur=${(performance.now() - started).toFixed(1)}` } }
     );
   },
   { roles: ["GUARD", "ADMIN"], rateLimit: "ACCESS" }

@@ -21,7 +21,7 @@ export const ORG_BRAND = {
 
 export const FULL_PLAN: PlanInfo = {
   name: "Prueba",
-  features: ["QR", "INFRACTIONS", "REPORTS"],
+  features: ["QR", "INFRACTIONS", "REPORTS", "LPR"],
   maxUsers: null,
   maxGuards: null,
   maxBlocks: null,
