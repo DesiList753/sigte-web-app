@@ -816,3 +816,9 @@ Las pruebas de integración usan un Postgres real (`pnpm test:integration`, conf
 8. *[val.]* **Truncamiento de la cola de la cadena**: sin anclaje externo, un superusuario que desactive los triggers y borre los últimos eslabones (y sus filas de negocio) no deja rastro verificable. Se declara en el capítulo 5.4 y queda como trabajo futuro.
 9. *[val.]* **Sin bloqueo de cuenta**: un atacante que resuelva los desafíos puede seguir probando contraseñas al ritmo de la cuota `AUTH`. Lo mitigan la cuota por sesión, el umbral global y bcrypt.
 10. **Documentación**: actualizar [README.md](../README.md) (secciones de auditoría, despliegue y variables) y `.env.example` al cerrar cada fase.
+11. *[impl.]* **Integración con `main` (solicitudes, invitaciones y cuenta personal)**: las migraciones de seguridad se renombraron a `20261114*` para aplicarse **después** de las de `main` (`20261111*`–`20261113*`), sin tocar estas últimas. `uuid_v4` convierte también `Invitation`. En una base que ya tiene las de `main`, el despliegue sigue el procedimiento de la Fase 5 (A → `pnpm pii:encrypt` → B). Las bases de desarrollo con los nombres anteriores (`20261106*`) deben recrearse. Las funciones nuevas siguen el mismo modelo:
+    - `withAccount` (rutas de la cuenta sin organización) aplica los mismos controles que `withTenant`: evento `TENANT_DENIED` si la sesión ya no es válida, ids UUID validados y cuota `AUTH`. La matriz RBAC (RQ-06) la reconoce como envoltorio.
+    - El alta de cuenta (`/api/auth/account`) pasa por la compuerta de la Fase 8 (cuotas y Turnstile).
+    - El RUT de las solicitudes se compara por índice ciego, se guarda cifrado y se muestra enmascarado. Avisos y bitácora llevan la patente y el correo enmascarados, y toda auditoría pasa por `recordAudit` (cadena).
+    - Una membresía `PENDING` o `REJECTED` nunca abre la organización (`loadActor`).
+    - `scripts/demo-activity.ts` sella en la cadena los accesos que genera.

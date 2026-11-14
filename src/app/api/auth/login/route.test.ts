@@ -38,8 +38,15 @@ let correctHash: string;
 
 const SLUGS: Record<string, string> = { "1880a14e-add6-4978-8853-156bf346bda4": "org-a-slug", "d087736a-ff3b-443e-8f72-6f1f2d12d25d": "org-b-slug" };
 
-function membership(organizationId: string, role = "USER", status = "ACTIVE") {
-  return { role, organizationId, organization: { slug: SLUGS[organizationId] ?? `${organizationId}-slug`, status } };
+function membership(organizationId: string, role = "USER", status = "ACTIVE", state: Record<string, unknown> = {}) {
+  return {
+    role,
+    active: true,
+    status: "ACTIVE",
+    organizationId,
+    organization: { slug: SLUGS[organizationId] ?? `${organizationId}-slug`, status },
+    ...state,
+  };
 }
 
 function user(overrides: Record<string, unknown> = {}) {
@@ -117,21 +124,47 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(401);
   });
 
-  it("sin membresías activas no entra aunque la clave sea correcta", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [] }));
+  it("sin organizaciones entra a su cuenta, sin organización en la sesión", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [], lastOrganizationId: null }));
     const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
+    expect(res.status).toBe(200);
+    expect((await res.json()).home).toBe("/cuenta");
+    const [, token] = (await cookieSet()).mock.calls[0];
+    expect(await verifyToken(token as string)).toMatchObject({ role: "USER", organizationId: null });
+  });
+
+  it("sin organizaciones no entra con una clave incorrecta", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [] }));
+    const res = await POST(request("u@test.cl", "incorrecta"));
     expect(res.status).toBe(401);
     expect(await cookieSet()).not.toHaveBeenCalled();
   });
 
-  it("solo considera las membresías activas", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user());
-    await POST(request("u@test.cl", CORRECT_PASSWORD));
-    expect(prisma.user.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({ memberships: expect.objectContaining({ where: { active: true } }) }),
-      })
-    );
+  it("no entra a una organización con la solicitud pendiente ni con la membresía desactivada", async () => {
+    const pending = membership("1880a14e-add6-4978-8853-156bf346bda4", "USER", "ACTIVE", { active: false, status: "PENDING" });
+    const disabled = membership("d087736a-ff3b-443e-8f72-6f1f2d12d25d", "ADMIN", "ACTIVE", { active: false });
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [pending, disabled] }));
+    const res = await POST(request("u@test.cl", CORRECT_PASSWORD));
+    expect((await res.json()).home).toBe("/cuenta");
+    const [, token] = (await cookieSet()).mock.calls[0];
+    expect(await verifyToken(token as string)).toMatchObject({ role: "USER", organizationId: null });
+  });
+
+  it("por el enlace de una organización avisa que la solicitud sigue pendiente", async () => {
+    const pending = membership("1880a14e-add6-4978-8853-156bf346bda4", "USER", "ACTIVE", { active: false, status: "PENDING" });
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [pending] }));
+    const res = await POST(request("u@test.cl", CORRECT_PASSWORD, { organizationSlug: "org-a-slug" }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("REQUEST_PENDING");
+    expect(await cookieSet()).not.toHaveBeenCalled();
+  });
+
+  it("por el enlace de una organización no revela la solicitud pendiente si la clave es incorrecta", async () => {
+    const pending = membership("1880a14e-add6-4978-8853-156bf346bda4", "USER", "ACTIVE", { active: false, status: "PENDING" });
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user({ memberships: [pending] }));
+    const res = await POST(request("u@test.cl", "incorrecta", { organizationSlug: "org-a-slug" }));
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBeUndefined();
   });
 
   it("con varias organizaciones entra a la última que usó y con el rol que tiene ahí", async () => {

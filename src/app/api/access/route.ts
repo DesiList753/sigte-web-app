@@ -4,7 +4,7 @@ import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { memberByCredential } from "@/lib/members";
-import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
+import { credentialsOff, jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { checkAccessBlock } from "@/lib/access-rules";
 import { featureBlock } from "@/lib/plan";
 import { verifyQrToken } from "@/lib/qr";
@@ -120,6 +120,8 @@ export const POST = withTenant(
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
     const organizationId = session.organizationId;
+
+    if (body.method === "CARD" && !session.credentials) return credentialsOff();
 
     let qr: Extract<Awaited<ReturnType<typeof verifyQrToken>>, { ok: true }> | null = null;
     if (body.method === "QR") {

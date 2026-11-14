@@ -16,6 +16,7 @@ CREATE TEMP TABLE "map_acc" ON COMMIT DROP AS SELECT id AS old, gen_random_uuid(
 CREATE TEMP TABLE "map_inf" ON COMMIT DROP AS SELECT id AS old, gen_random_uuid()::text AS new FROM "Infraction";
 CREATE TEMP TABLE "map_ntf" ON COMMIT DROP AS SELECT id AS old, gen_random_uuid()::text AS new FROM "Notification";
 CREATE TEMP TABLE "map_aud" ON COMMIT DROP AS SELECT id AS old, gen_random_uuid()::text AS new FROM "AuditLog";
+CREATE TEMP TABLE "map_inv" ON COMMIT DROP AS SELECT id AS old, gen_random_uuid()::text AS new FROM "Invitation";
 
 -- 2) Referencias sin FK (antes de reescribir las PK, porque se comparan con el id antiguo)
 UPDATE "User" t SET "lastOrganizationId" = m.new FROM "map_org" m WHERE t."lastOrganizationId" = m.old;
@@ -40,6 +41,7 @@ UPDATE "AccessLog" t SET id = m.new FROM "map_acc" m WHERE t.id = m.old;
 UPDATE "Infraction" t SET id = m.new FROM "map_inf" m WHERE t.id = m.old;
 UPDATE "Notification" t SET id = m.new FROM "map_ntf" m WHERE t.id = m.old;
 UPDATE "AuditLog" t SET id = m.new FROM "map_aud" m WHERE t.id = m.old;
+UPDATE "Invitation" t SET id = m.new FROM "map_inv" m WHERE t.id = m.old;
 
 -- 4) Eliminar las FK para poder cambiar el tipo
 ALTER TABLE "PasswordResetToken" DROP CONSTRAINT "PasswordResetToken_userId_fkey";
@@ -70,6 +72,8 @@ ALTER TABLE "ParkingEvent" DROP CONSTRAINT "ParkingEvent_createdById_fkey";
 ALTER TABLE "ParkingEvent" DROP CONSTRAINT "ParkingEvent_organizationId_fkey";
 ALTER TABLE "ParkingEventBlock" DROP CONSTRAINT "ParkingEventBlock_blockId_fkey";
 ALTER TABLE "ParkingEventBlock" DROP CONSTRAINT "ParkingEventBlock_eventId_fkey";
+ALTER TABLE "Invitation" DROP CONSTRAINT "Invitation_organizationId_fkey";
+ALTER TABLE "Invitation" DROP CONSTRAINT "Invitation_invitedById_fkey";
 
 -- 5) Cambiar el tipo a uuid
 ALTER TABLE "AccessLog" ALTER COLUMN "blockId" SET DATA TYPE UUID USING "blockId"::uuid, ALTER COLUMN "guardId" SET DATA TYPE UUID USING "guardId"::uuid, ALTER COLUMN "id" SET DATA TYPE UUID USING "id"::uuid, ALTER COLUMN "organizationId" SET DATA TYPE UUID USING "organizationId"::uuid, ALTER COLUMN "userId" SET DATA TYPE UUID USING "userId"::uuid, ALTER COLUMN "vehicleId" SET DATA TYPE UUID USING "vehicleId"::uuid;
@@ -85,6 +89,7 @@ ALTER TABLE "PasswordResetToken" ALTER COLUMN "id" SET DATA TYPE UUID USING "id"
 ALTER TABLE "Plan" ALTER COLUMN "id" SET DATA TYPE UUID USING "id"::uuid;
 ALTER TABLE "User" ALTER COLUMN "id" SET DATA TYPE UUID USING "id"::uuid, ALTER COLUMN "lastOrganizationId" SET DATA TYPE UUID USING "lastOrganizationId"::uuid;
 ALTER TABLE "Vehicle" ALTER COLUMN "currentBlockId" SET DATA TYPE UUID USING "currentBlockId"::uuid, ALTER COLUMN "id" SET DATA TYPE UUID USING "id"::uuid, ALTER COLUMN "organizationId" SET DATA TYPE UUID USING "organizationId"::uuid, ALTER COLUMN "ownerId" SET DATA TYPE UUID USING "ownerId"::uuid;
+ALTER TABLE "Invitation" ALTER COLUMN "id" SET DATA TYPE UUID USING "id"::uuid, ALTER COLUMN "organizationId" SET DATA TYPE UUID USING "organizationId"::uuid, ALTER COLUMN "invitedById" SET DATA TYPE UUID USING "invitedById"::uuid;
 
 -- 6) Recrear las FK con las mismas reglas
 ALTER TABLE "PasswordResetToken" ADD CONSTRAINT "PasswordResetToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -115,3 +120,5 @@ ALTER TABLE "ParkingEvent" ADD CONSTRAINT "ParkingEvent_createdById_fkey" FOREIG
 ALTER TABLE "ParkingEvent" ADD CONSTRAINT "ParkingEvent_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 ALTER TABLE "ParkingEventBlock" ADD CONSTRAINT "ParkingEventBlock_blockId_fkey" FOREIGN KEY ("blockId") REFERENCES "ParkingBlock"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE "ParkingEventBlock" ADD CONSTRAINT "ParkingEventBlock_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "ParkingEvent"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE "Invitation" ADD CONSTRAINT "Invitation_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE "Invitation" ADD CONSTRAINT "Invitation_invitedById_fkey" FOREIGN KEY ("invitedById") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE SET NULL;

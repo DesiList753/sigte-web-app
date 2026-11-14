@@ -7,12 +7,13 @@ import { ORG_A, params, tenantRequest } from "@/test/tenant";
 
 /**
  * RQ-06: matriz RBAC automática. Recorre TODOS los route.ts de src/app/api y,
- * según el envoltorio de cada método (withTenant con `roles`, withPlatform),
+ * según el envoltorio de cada método (withTenant con `roles`, withPlatform,
+ * withAccount),
  * lo invoca sin sesión y con cada rol que no debería entrar. Una ruta nueva sin
  * envoltorio hace fallar la prueba hasta que se declare pública aquí, con su
  * motivo.
  */
-vi.mock("@/lib/actor", () => ({ loadActor: vi.fn() }));
+vi.mock("@/lib/actor", () => ({ loadActor: vi.fn(), loadAccount: vi.fn() }));
 vi.mock("@/lib/prisma", async () => {
   const { mockPrismaWithAudit } = await import("@/test/prisma");
   return { prisma: mockPrismaWithAudit({}) };
@@ -20,6 +21,7 @@ vi.mock("@/lib/prisma", async () => {
 
 /** Rutas sin sesión de usuario, con su propio control. */
 const PUBLIC: Record<string, string> = {
+  "auth/account": "pública interactiva (alta de cuenta): capas de RT-07 y Turnstile",
   "auth/forgot-password": "pública interactiva: capas de RT-07 y Turnstile",
   "auth/login": "pública interactiva: capas de RT-07 y Turnstile",
   "auth/logout": "solo borra la cookie de sesión",
@@ -46,7 +48,7 @@ function routeFiles(dir: string): string[] {
   });
 }
 
-type Entry = { route: string; file: string; method: string; kind: "tenant" | "platform" | "other"; roles: TenantRole[] | null };
+type Entry = { route: string; file: string; method: string; kind: "tenant" | "platform" | "account" | "other"; roles: TenantRole[] | null };
 
 function entries(): Entry[] {
   return routeFiles(API).flatMap((file) => {
@@ -56,7 +58,13 @@ function entries(): Entry[] {
       const start = src.search(new RegExp(`export (const|async function|function) ${method}\\b`));
       const next = src.slice(start + 1).search(/\nexport (const|async function|function) /);
       const segment = next === -1 ? src.slice(start) : src.slice(start, start + 1 + next);
-      const kind = /=\s*withPlatform/.test(segment) ? "platform" : /=\s*withTenant/.test(segment) ? "tenant" : "other";
+      const kind = /=\s*withPlatform/.test(segment)
+        ? "platform"
+        : /=\s*withTenant/.test(segment)
+          ? "tenant"
+          : /=\s*withAccount/.test(segment)
+            ? "account"
+            : "other";
       const rolesMatch = segment.match(/roles:\s*\[([^\]]*)\]/);
       const roles = rolesMatch ? (rolesMatch[1].match(/"(\w+)"/g) ?? []).map((r) => r.replace(/"/g, "") as TenantRole) : null;
       return { route, file, method, kind, roles } as Entry;
@@ -82,7 +90,7 @@ const anonymous = (e: Entry) =>
   });
 
 describe("RQ-06 · matriz RBAC de todos los endpoints", () => {
-  it("cada método está envuelto (withTenant/withPlatform) o declarado público con su motivo", () => {
+  it("cada método está envuelto (withTenant/withPlatform/withAccount) o declarado público con su motivo", () => {
     const loose = ALL.filter((e) => e.kind === "other" && !(e.route in PUBLIC)).map((e) => `${e.method} /api/${e.route}`);
     expect(loose).toEqual([]);
     expect(ALL.length).toBeGreaterThan(40);

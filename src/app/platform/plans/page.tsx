@@ -6,7 +6,7 @@ import { Badge, Card, Modal } from "@/components/ui-system";
 import { I } from "@/components/Icon";
 import { slugify } from "@/lib/slug";
 
-type Feature = "QR" | "INFRACTIONS" | "REPORTS" | "LPR";
+type Feature = "QR" | "INFRACTIONS" | "REPORTS" | "CREDENTIALS" | "LPR";
 
 type Plan = {
   id: string;
@@ -33,6 +33,7 @@ const FEATURES: { key: Feature; label: string }[] = [
   { key: "QR", label: "QR" },
   { key: "INFRACTIONS", label: "Infracciones" },
   { key: "REPORTS", label: "Reportes" },
+  { key: "CREDENTIALS", label: "Credenciales" },
   { key: "LPR", label: "Cámaras LPR" },
 ];
 
@@ -115,7 +116,7 @@ export default function PlatformPlans() {
   }
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="app-page">
       <div className="row between" style={{ marginBottom: 20 }}>
         <div>
           <h1 style={{ fontFamily: "var(--ff-display)", fontSize: 24 }}>Planes</h1>
@@ -216,7 +217,7 @@ export default function PlatformPlans() {
                 />
               </div>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
               {LIMITS.map((l) => (
                 <div className="field" key={l.key}>
                   <label className="field-lbl" htmlFor={`plan-${l.key}`}>Máximo de {l.label.toLowerCase()}</label>

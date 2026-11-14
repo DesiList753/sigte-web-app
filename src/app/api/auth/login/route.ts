@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { homePath, setSessionCookie, verifyPassword } from "@/lib/auth";
+import { ACCOUNT_HOME, homePath, setSessionCookie, verifyPassword } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
 import { authFailure, authGate, authSuccess } from "@/lib/auth-gate";
@@ -31,18 +31,27 @@ export async function POST(req: NextRequest) {
       platformAdmin: true,
       lastOrganizationId: true,
       memberships: {
-        where: { active: true },
         orderBy: { createdAt: "asc" },
-        select: { role: true, organizationId: true, organization: { select: { slug: true, status: true } } },
+        select: {
+          role: true,
+          active: true,
+          status: true,
+          organizationId: true,
+          organization: { select: { slug: true, status: true } },
+        },
       },
     },
   });
 
-  const memberships = organizationSlug
+  const scoped = organizationSlug
     ? (user?.memberships ?? []).filter((m) => m.organization.slug === organizationSlug)
     : (user?.memberships ?? []);
+  const memberships = scoped.filter((m) => m.active && m.status === "ACTIVE");
+  const waiting = scoped.some((m) => m.status === "PENDING");
   const platform = !!user?.platformAdmin && !organizationSlug;
-  if (!user || (!platform && memberships.length === 0)) {
+  // Una cuenta sin organización activa también puede entrar (a /cuenta); con
+  // organizationSlug, solo si es miembro o tiene una solicitud pendiente.
+  if (!user || (organizationSlug && memberships.length === 0 && !waiting)) {
     // Los correos inexistentes también suman en la capa de cuenta: no se revela si existen.
     const failure = await authFailure(req, gate.refs, { reason: "UNKNOWN_ACCOUNT" });
     return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
@@ -54,15 +63,21 @@ export async function POST(req: NextRequest) {
     return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
   }
 
+  if (organizationSlug && memberships.length === 0) {
+    return jsonError(403, "Tu solicitud de ingreso todavía no ha sido aceptada por la organización.", {
+      code: "REQUEST_PENDING",
+    });
+  }
+
   const available = memberships.filter((m) => m.organization.status === "ACTIVE");
-  if (!platform && available.length === 0) {
+  if (!platform && memberships.length > 0 && available.length === 0) {
     return jsonError(403, "La cuenta de tu organización está suspendida", { code: "ORG_SUSPENDED" });
   }
   const chosen = platform
     ? null
-    : (available.find((m) => m.organizationId === user.lastOrganizationId) ?? available[0]);
+    : (available.find((m) => m.organizationId === user.lastOrganizationId) ?? available[0] ?? null);
 
-  const role = chosen?.role ?? "SUPER_ADMIN";
+  const role = chosen?.role ?? (platform ? "SUPER_ADMIN" : "USER");
   const organizationId = chosen?.organizationId ?? null;
   if (organizationId && organizationId !== user.lastOrganizationId) {
     await prisma.user.update({ where: { id: user.id }, data: { lastOrganizationId: organizationId } });
@@ -78,6 +93,6 @@ export async function POST(req: NextRequest) {
     name: user.name,
     role,
     organizationId,
-    home: homePath(role),
+    home: platform || chosen ? homePath(role) : ACCOUNT_HOME,
   });
 }

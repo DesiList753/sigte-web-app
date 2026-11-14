@@ -17,6 +17,8 @@ const PROTECTED = [
   { prefix: "/admin", roles: ["ADMIN"] },
   { prefix: "/guard", roles: ["GUARD", "ADMIN"] },
   { prefix: "/user", roles: ["USER", "GUARD", "ADMIN"] },
+  // Cuenta personal (unirse a organizaciones); la página revalida con requireAccount.
+  { prefix: "/cuenta", roles: ["USER", "GUARD", "ADMIN"] },
 ];
 
 const PUBLIC_AUTH = [/^\/login$/, /^\/register$/, /^\/crear-organizacion$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/o\/[^/]+\/(login|registro)$/, /^\/api\/auth\//];

@@ -61,7 +61,7 @@ describe("POST /api/auth/signup", () => {
     vi.clearAllMocks();
     vi.mocked(prisma.organization.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.plan.findUnique).mockResolvedValue({ id: "83202865-f672-4679-8b64-4ed4ab81b9df", code: "basico" } as never);
+    vi.mocked(prisma.plan.findUnique).mockResolvedValue({ id: "83202865-f672-4679-8b64-4ed4ab81b9df", code: "gratis" } as never);
     vi.mocked(prisma.$transaction).mockImplementation(((fn: (client: typeof tx) => unknown) => fn(tx)) as never);
     tx.organization.create.mockImplementation(({ data }) => Promise.resolve({ id: "42379b9b-0336-4b85-8f74-c1303b5ff4c1", ...data }));
     tx.parkingBlock.create.mockResolvedValue({ id: "39079ba4-77fb-4feb-8fe7-f4b1a48c2051" });
@@ -138,7 +138,7 @@ describe("POST /api/auth/signup", () => {
     await POST(
       request({ ...form, planId: "66d80e07-ad58-4b49-85d6-4baa40330dc3", organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d", role: "SUPER_ADMIN", status: "SUSPENDED" })
     );
-    expect(prisma.plan.findUnique).toHaveBeenCalledWith({ where: { code: "basico" }, select: { id: true, code: true } });
+    expect(prisma.plan.findUnique).toHaveBeenCalledWith({ where: { code: "gratis" }, select: { id: true, code: true } });
     expect(tx.organization.create).toHaveBeenCalledWith({
       data: expect.not.objectContaining({ status: expect.anything() }),
     });

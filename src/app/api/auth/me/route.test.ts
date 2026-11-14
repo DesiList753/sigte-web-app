@@ -34,7 +34,7 @@ describe("GET /api/auth/me", () => {
     const res = await GET(await tenantRequest("/api/auth/me", { role: "ADMIN" }));
     const { user } = await res.json();
     expect(prisma.membership.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", active: true } })
+      expect.objectContaining({ where: { userId: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", active: true, status: "ACTIVE" } })
     );
     expect(user).toMatchObject({ id: "1806ef2b-fe38-460e-85e3-7dd0c2aa14eb", role: "ADMIN", credentialId: "A-1", organization: { id: "1880a14e-add6-4978-8853-156bf346bda4" } });
     expect(user.organizations.map((o: { id: string }) => o.id)).toEqual(["1880a14e-add6-4978-8853-156bf346bda4", "40b66312-f779-43ea-86d7-dfceed2e4b05"]);

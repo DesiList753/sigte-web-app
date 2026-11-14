@@ -1,10 +1,10 @@
 /**
  * Fase 5 (RT-04 / RQ-10): cifra las patentes y los RUT existentes y enmascara
  * la PII que quedó en claro en registros secundarios. Se ejecuta UNA vez,
- * entre las migraciones 20261106040000_pii_cifrado_a y _b:
+ * entre las migraciones 20261114040000_pii_cifrado_a y _b:
  *
  *   pnpm prisma migrate deploy   # aplica A y falla en B (esperado si hay datos)
- *   pnpm prisma migrate resolve --rolled-back 20261106040001_pii_cifrado_b
+ *   pnpm prisma migrate resolve --rolled-back 20261114040001_pii_cifrado_b
  *   pnpm pii:encrypt             # este script, con las claves de producción
  *   pnpm prisma migrate deploy   # aplica B
  *

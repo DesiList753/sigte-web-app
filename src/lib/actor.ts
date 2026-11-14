@@ -4,6 +4,7 @@ import { isUuid } from "./ids";
 
 const organizationSelect = {
   status: true,
+  credentialsEnabled: true,
   slug: true,
   name: true,
   displayName: true,
@@ -46,6 +47,7 @@ export async function loadActor(id: string, organizationId: string | null) {
     select: {
       role: true,
       active: true,
+      status: true,
       user: { select: { id: true, email: true, name: true } },
       organization: { select: organizationSelect },
     },
@@ -56,10 +58,22 @@ export async function loadActor(id: string, organizationId: string | null) {
     email: membership.user.email,
     name: membership.user.name,
     role: membership.role,
-    active: membership.active,
+    // Una solicitud pendiente o rechazada nunca abre la organización.
+    active: membership.active && membership.status === "ACTIVE",
     organizationId: organizationId as string | null,
     organization: membership.organization,
   };
 }
 
+export function loadAccount(id: string) {
+  if (!isUuid(id)) return Promise.resolve(null);
+  // Fase 5: del RUT solo se lee el índice ciego (para comparar), nunca el cifrado.
+  return prisma.user.findUnique({
+    where: { id },
+    select: { id: true, email: true, name: true, rutIndex: true, platformAdmin: true },
+  });
+}
+
 export type Actor = NonNullable<Awaited<ReturnType<typeof loadActor>>>;
+
+export type Account = NonNullable<Awaited<ReturnType<typeof loadAccount>>>;

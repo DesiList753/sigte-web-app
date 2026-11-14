@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { expect, vi } from "vitest";
 import { tid } from "./ids";
 import type { OrganizationStatus } from "@prisma/client";
-import { loadActor } from "@/lib/actor";
+import { loadAccount, loadActor } from "@/lib/actor";
 import { COOKIE_NAME, signToken } from "@/lib/jwt";
 import { ANON_COOKIE, newAnonCookieValue } from "@/lib/session-id";
 import type { TenantRole } from "@/lib/auth";
@@ -10,6 +10,8 @@ import type { PlanInfo } from "@/lib/plan";
 
 export const ORG_A = "1880a14e-add6-4978-8853-156bf346bda4";
 export const ORG_B = "d087736a-ff3b-443e-8f72-6f1f2d12d25d";
+/** Cuenta personal de las pruebas de withAccount (correo persona-1@test.cl). */
+export const PERSON = "5b1f7c2e-8a4d-4c1e-9f3a-2d6b8e0c4a71";
 
 export const ORG_BRAND = {
   slug: "org-a-slug",
@@ -21,7 +23,7 @@ export const ORG_BRAND = {
 
 export const FULL_PLAN: PlanInfo = {
   name: "Prueba",
-  features: ["QR", "INFRACTIONS", "REPORTS", "LPR"],
+  features: ["QR", "INFRACTIONS", "REPORTS", "CREDENTIALS", "LPR"],
   maxUsers: null,
   maxGuards: null,
   maxBlocks: null,
@@ -34,6 +36,7 @@ type As = {
   organizationId?: string;
   status?: OrganizationStatus;
   active?: boolean;
+  credentials?: boolean;
   plan?: Partial<PlanInfo>;
 };
 
@@ -60,7 +63,12 @@ export async function tenantRequest(path: string, as: As, init: Init = {}) {
     role: as.role,
     active: as.active ?? true,
     organizationId,
-    organization: { status: as.status ?? "ACTIVE", ...ORG_BRAND, plan: { ...FULL_PLAN, ...as.plan } },
+    organization: {
+      status: as.status ?? "ACTIVE",
+      credentialsEnabled: as.credentials ?? true,
+      ...ORG_BRAND,
+      plan: { ...FULL_PLAN, ...as.plan },
+    },
   });
   const token = await signToken({ sub, email, role: as.role, name: sub, organizationId });
   return build(path, token, init);
@@ -83,6 +91,22 @@ export async function platformRequest(path: string, init: Init = {}) {
     name: "Equipo VanillaSoft",
     organizationId: null,
   });
+  return build(path, token, init);
+}
+
+type AsAccount = { sub?: string; email?: string; rutIndex?: string | null; platformAdmin?: boolean };
+
+export async function accountRequest(path: string, as: AsAccount = {}, init: Init = {}) {
+  const sub = as.sub ?? PERSON;
+  const email = as.email ?? (sub === PERSON ? "persona-1@test.cl" : `${sub}@test.cl`);
+  vi.mocked(loadAccount).mockResolvedValue({
+    id: sub,
+    email,
+    name: sub,
+    rutIndex: as.rutIndex ?? null,
+    platformAdmin: as.platformAdmin ?? false,
+  });
+  const token = await signToken({ sub, email, role: "USER", name: sub, organizationId: null });
   return build(path, token, init);
 }
 

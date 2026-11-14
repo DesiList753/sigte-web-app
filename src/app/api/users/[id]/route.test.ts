@@ -98,7 +98,7 @@ describe("PATCH /api/users/[id]", () => {
     const res = await callPatch("ADMIN", "admin-b", { role: "ADMIN" }, ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.membership.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId_organizationId: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_B } } })
+      expect.objectContaining({ where: { userId_organizationId: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e", organizationId: ORG_B }, status: "ACTIVE" } })
     );
     expect(prisma.membership.update).not.toHaveBeenCalled();
   });
@@ -109,7 +109,7 @@ describe("PATCH /api/users/[id]", () => {
     const res = await callPatch("ADMIN", "d1074e9b-2105-49fa-8612-e6a56ad96d8e", { role: "USER" });
     expect(res.status).toBe(409);
     expect(prisma.membership.count).toHaveBeenCalledWith({
-      where: { organizationId: ORG_A, role: "ADMIN", active: true, NOT: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e" } },
+      where: { organizationId: ORG_A, role: "ADMIN", active: true, status: "ACTIVE", NOT: { userId: "d1074e9b-2105-49fa-8612-e6a56ad96d8e" } },
     });
     expect(prisma.membership.update).not.toHaveBeenCalled();
   });

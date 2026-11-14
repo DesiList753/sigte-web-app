@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ZodSchema } from "zod";
 import type { PlanFeature } from "@prisma/client";
+import type { Account } from "./actor";
 import {
   asTenant,
   getSessionFromRequest,
+  resolveAccount,
   resolveActor,
   type TenantRole,
   type TenantSession,
@@ -57,21 +59,8 @@ export function withTenant<T = Record<string, never>>(
     if (blocked) return planError(blocked);
     // Fase 8: cuota por sesión y tipo de endpoint (el guardia nunca recibe CAPTCHA).
     if (opts?.rateLimit) {
-      const ref = tenantSessionRef(session);
-      const quota = await consume(opts.rateLimit, ref);
-      if (!quota.allowed) {
-        await securityEventFrom(req, {
-          type: "RATE_LIMITED",
-          organizationId: session.organizationId,
-          userId: session.sub,
-          sessionRef: ref,
-          detail: { tier: opts.rateLimit },
-        });
-        return NextResponse.json(
-          { error: "Demasiadas solicitudes. Espera un momento e intenta de nuevo.", code: "RATE_LIMITED" },
-          { status: 429, headers: { "Retry-After": String(quota.retryAfter) } }
-        );
-      }
+      const limited = await rateLimited(req, opts.rateLimit, session, session.organizationId);
+      if (limited) return limited;
     }
     const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
     if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
@@ -88,6 +77,28 @@ function denied(req: NextRequest, type: "RBAC_DENIED" | "TENANT_DENIED", token: 
     sessionRef: tenantSessionRef(token),
     detail: { reason, method: req.method },
   });
+}
+
+/** Cuota por sesión (Fase 8); null si la petición puede seguir. */
+async function rateLimited(req: NextRequest, tier: Tier, who: { sid?: string; sub: string }, organizationId: string | null) {
+  const ref = tenantSessionRef(who);
+  const quota = await consume(tier, ref);
+  if (quota.allowed) return null;
+  await securityEventFrom(req, {
+    type: "RATE_LIMITED",
+    organizationId,
+    userId: who.sub,
+    sessionRef: ref,
+    detail: { tier },
+  });
+  return NextResponse.json(
+    { error: "Demasiadas solicitudes. Espera un momento e intenta de nuevo.", code: "RATE_LIMITED" },
+    { status: 429, headers: { "Retry-After": String(quota.retryAfter) } }
+  );
+}
+
+export function credentialsOff() {
+  return jsonError(403, "Tu organización no tiene activado el acceso con credencial", { code: "CREDENTIALS_OFF" });
 }
 
 export function planError(block: PlanBlock) {
@@ -112,6 +123,34 @@ export function withPlatform<T = Record<string, never>>(handler: PlatformHandler
       session: { sub: actor.id, email: actor.email, name: actor.name },
       params: resolvedParams,
     });
+  };
+}
+
+export type AccountHandler<T = unknown> = (
+  req: NextRequest,
+  ctx: { account: Account; params: T }
+) => Promise<Response> | Response;
+
+/**
+ * Rutas de la cuenta personal (sin organización activa): unirse a una
+ * organización o aceptar una invitación. Mismos controles que withTenant:
+ * evento de seguridad si la sesión ya no es válida, ids validados y cuota.
+ */
+export function withAccount<T = Record<string, never>>(handler: AccountHandler<T>, opts?: { rateLimit?: Tier }) {
+  return async (req: NextRequest, ctx: { params: Promise<T> }) => {
+    const token = await getSessionFromRequest(req);
+    const account = await resolveAccount(token);
+    if (!account) {
+      if (token) await denied(req, "TENANT_DENIED", token, "SESSION_REVOKED");
+      return jsonError(401, "No autenticado");
+    }
+    if (opts?.rateLimit) {
+      const limited = await rateLimited(req, opts.rateLimit, { sid: token?.sid, sub: account.id }, null);
+      if (limited) return limited;
+    }
+    const resolvedParams = ctx?.params ? await ctx.params : ({} as T);
+    if (invalidIdParam(resolvedParams as Record<string, unknown>)) return jsonError(400, "Identificador inválido");
+    return handler(req, { account, params: resolvedParams });
   };
 }
 

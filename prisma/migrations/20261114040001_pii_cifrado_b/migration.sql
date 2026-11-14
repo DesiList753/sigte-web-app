@@ -2,7 +2,7 @@
 --
 -- Requiere haber ejecutado scripts/encrypt-pii.ts después del paso A. Si quedan
 -- filas sin cifrar, la migración aborta sin cambios. En ese caso:
---   1) pnpm prisma migrate resolve --rolled-back 20261106040001_pii_cifrado_b
+--   1) pnpm prisma migrate resolve --rolled-back 20261114040001_pii_cifrado_b
 --   2) pnpm pii:encrypt
 --   3) pnpm prisma migrate deploy
 DO $$

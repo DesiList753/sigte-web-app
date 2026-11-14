@@ -31,10 +31,29 @@ enum RegistrationForm {
   ACADEMIC
 }
 
+enum JoinPolicy {
+  OPEN
+  APPROVAL
+  INVITE_ONLY
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+enum VehicleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum PlanFeature {
   INFRACTIONS
   REPORTS
   QR
+  CREDENTIALS
   LPR
 }
 
@@ -114,7 +133,9 @@ model Organization {
   planId              String             @db.Uuid
   plan                Plan               @relation(fields: [planId], references: [id])
   registrationForm    RegistrationForm   @default(BASIC)
-  selfRegistration    Boolean            @default(true)
+  joinPolicy          JoinPolicy         @default(APPROVAL)
+  vehicleApproval     Boolean            @default(true)
+  credentialsEnabled  Boolean            @default(false)
   allowedEmailDomains String[]           @default([])
   defaultBlockId      String?            @unique @db.Uuid
   defaultBlock        ParkingBlock?      @relation("DefaultBlock", fields: [defaultBlockId], references: [id], onDelete: Restrict)
@@ -122,6 +143,7 @@ model Organization {
   updatedAt           DateTime           @updatedAt
 
   memberships   Membership[]
+  invitations   Invitation[]
   vehicles      Vehicle[]
   blocks        ParkingBlock[] @relation("OrganizationBlocks")
   events        ParkingEvent[]
@@ -156,6 +178,7 @@ model User {
   resolvedInfractions Infraction[]         @relation("ResolvedInfractions")
   resetTokens         PasswordResetToken[]
   createdEvents       ParkingEvent[]       @relation("CreatedEvents")
+  sentInvitations     Invitation[]
   auditLogs           AuditLog[]
 }
 
@@ -172,31 +195,48 @@ model PasswordResetToken {
 }
 
 model Membership {
-  id                 String       @id @default(uuid()) @db.Uuid
-  userId             String       @db.Uuid
-  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organizationId     String       @db.Uuid
-  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @db.Uuid
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId     String           @db.Uuid
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   role               Role
-  active             Boolean      @default(true)
+  status             MembershipStatus @default(ACTIVE)
+  active             Boolean          @default(true)
   credentialId       String?
   userType           UserType?
   position           String?
   department         String?
   academicDepartment String?
   career             String?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   @@unique([userId, organizationId])
   @@unique([organizationId, credentialId])
   @@index([organizationId, role])
+  @@index([organizationId, status])
+}
+
+model Invitation {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           Role         @default(USER)
+  tokenHash      String       @unique
+  invitedById    String?      @db.Uuid
+  invitedBy      User?        @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, email])
 }
 
 model Vehicle {
-  id               String       @id @default(uuid()) @db.Uuid
-  organizationId   String       @db.Uuid
-  organization     Organization @relation(fields: [organizationId], references: [id])
+  id               String        @id @default(uuid()) @db.Uuid
+  organizationId   String        @db.Uuid
+  organization     Organization  @relation(fields: [organizationId], references: [id])
   // Patente cifrada (AAD "vehicle:<id>:plate") e índice ciego con ámbito de
   // organización (Fase 5). activePlateIndex = plateIndex mientras el vehículo
   // está activo y null al archivarlo: la unicidad solo rige entre activos (Fase 2).
@@ -206,14 +246,15 @@ model Vehicle {
   make             String?
   model            String?
   color            String?
-  authorized       Boolean      @default(true)
-  ownerId          String       @db.Uuid
-  owner            User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  authorized       Boolean       @default(true)
+  status           VehicleStatus @default(APPROVED)
+  ownerId          String        @db.Uuid
+  owner            User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   // Borrado lógico (Fase 2): un vehículo con historial nunca se elimina físicamente
   // fuera de la depuración (Fase 10).
   archivedAt       DateTime?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   accessLogs     AccessLog[]
   infractions    Infraction[]
@@ -223,6 +264,7 @@ model Vehicle {
   @@unique([organizationId, activePlateIndex])
   @@index([organizationId, plateIndex])
   @@index([ownerId])
+  @@index([organizationId, status])
 }
 
 model ParkingBlock {

@@ -12,6 +12,7 @@ type Vehicle = {
   model: string | null;
   color: string | null;
   authorized: boolean;
+  status: "PENDING" | "APPROVED" | "REJECTED";
   currentBlock: { id: string; name: string } | null;
 };
 
@@ -42,7 +43,11 @@ export default function UserVehicles() {
     });
     const data = await r.json();
     if (!r.ok) return toast.error(data.error ?? "Error");
-    toast.success("Vehículo registrado");
+    toast.success(
+      data.vehicle?.status === "PENDING"
+        ? "Solicitud enviada. La administración debe aprobar el vehículo."
+        : "Vehículo registrado"
+    );
     setForm({ plate: "", make: "", model: "", color: "" });
     setOpen(false);
     load();
@@ -58,7 +63,7 @@ export default function UserVehicles() {
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
-      <div className="row between" style={{ alignItems: "flex-start" }}>
+      <div className="row between user-page-head" style={{ alignItems: "flex-start" }}>
         <div>
           <h1 style={{ fontFamily: "var(--ff-display)", fontSize: 24 }}>Mis vehículos</h1>
           <p className="muted" style={{ fontSize: 13 }}>
@@ -71,7 +76,7 @@ export default function UserVehicles() {
         </button>
       </div>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+      <div className="user-vehicle-grid" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
         {items.map((v) => (
           <Card key={v.id}>
             <div className="row between" style={{ alignItems: "flex-start", gap: 10 }}>
@@ -87,9 +92,13 @@ export default function UserVehicles() {
               {v.color ? ` · ${v.color}` : ""}
             </div>
             <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: "wrap" }}>
-              <Badge kind={v.authorized ? "go" : "no"}>
-                {v.authorized ? "Autorizado" : "Bloqueado"}
-              </Badge>
+              {v.status === "PENDING" ? (
+                <Badge kind="wait">Esperando aprobación</Badge>
+              ) : v.status === "REJECTED" ? (
+                <Badge kind="no">Solicitud rechazada</Badge>
+              ) : (
+                <Badge kind={v.authorized ? "go" : "no"}>{v.authorized ? "Autorizado" : "Bloqueado"}</Badge>
+              )}
               {v.currentBlock && <Badge kind="info">Dentro: {v.currentBlock.name}</Badge>}
             </div>
           </Card>
@@ -141,7 +150,7 @@ export default function UserVehicles() {
                 onChange={(e) => setForm({ ...form, color: e.target.value })}
               />
             </div>
-            <div className="row between">
+            <div className="row between modal-actions">
               <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
                 Cancelar
               </button>

@@ -11,6 +11,7 @@ vi.mock("@/lib/prisma", async () => {
         update: vi.fn(async ({ data }: { data: object }) => ({ ...ownedVehicle, ...data })),
         delete: vi.fn().mockResolvedValue({ id: "99b5202f-f181-4828-8461-3571f0f67f94" }),
       },
+      notification: { create: vi.fn().mockResolvedValue({}) },
     }),
   };
 });
@@ -20,7 +21,8 @@ import { DELETE, PATCH } from "./route";
 import { ORG_A, ORG_B, auditedIn, onlyInOrg, params, tenantRequest } from "@/test/tenant";
 import { withCipher } from "@/test/fixtures";
 
-const ownedVehicle = withCipher({ id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A });
+const ownedVehicle = withCipher({ id: "99b5202f-f181-4828-8461-3571f0f67f94", ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904", plate: "AB1234", organizationId: ORG_A, status: "APPROVED" });
+const pendingVehicle = { ...ownedVehicle, status: "PENDING" };
 
 async function callPatch(
   role: "USER" | "GUARD" | "ADMIN",
@@ -49,7 +51,7 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("rechaza a un USER que no es el dueño (IDOR)", async () => {
-    const res = await callPatch("USER", "user-2");
+    const res = await callPatch("USER", "cfc0e503-c26d-5c01-a960-ade969677185");
     expect(res.status).toBe(403);
   });
 
@@ -60,7 +62,7 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("permite a GUARD editar un vehículo que no es suyo", async () => {
-    const res = await callPatch("GUARD", "guard-1", { authorized: false });
+    const res = await callPatch("GUARD", "2e98003e-b65c-535c-a204-2f4b3fd96a69", { authorized: false });
     expect(res.status).toBe(200);
   });
 
@@ -70,10 +72,57 @@ describe("PATCH /api/vehicles/[id]", () => {
   });
 
   it("un ADMIN de otra organización no puede editar el vehículo", async () => {
-    const res = await callPatch("ADMIN", "admin-b", { authorized: true }, ORG_B);
+    const res = await callPatch("ADMIN", "ab0ad969-64d9-5fe1-aa2a-7329a0ae4c88", { authorized: true }, ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({ where: { id: "99b5202f-f181-4828-8461-3571f0f67f94", organizationId: ORG_B, archivedAt: null } });
     expect(prisma.vehicle.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/vehicles/[id] con una solicitud de vehículo", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.vehicle.findFirst).mockImplementation(onlyInOrg(ORG_A, pendingVehicle));
+  });
+
+  it("el ADMIN aprueba: autoriza el vehículo, avisa al dueño y deja auditoría", async () => {
+    const res = await callPatch("ADMIN", "826193cd-96a9-5e39-a174-2fc405b86eed", { status: "APPROVED" });
+    expect(res.status).toBe(200);
+    expect(prisma.vehicle.update).toHaveBeenCalledWith({
+      where: { id: "99b5202f-f181-4828-8461-3571f0f67f94" },
+      data: { status: "APPROVED", authorized: true },
+    });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ organizationId: ORG_A, userId: "d6d77053-92bc-4af6-8332-8bea8c4c6904" }),
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "UPDATE", "VEHICLE"));
+  });
+
+  it("el ADMIN rechaza y el vehículo queda sin autorización", async () => {
+    await callPatch("ADMIN", "826193cd-96a9-5e39-a174-2fc405b86eed", { status: "REJECTED", authorized: true });
+    expect(prisma.vehicle.update).toHaveBeenCalledWith({
+      where: { id: "99b5202f-f181-4828-8461-3571f0f67f94" },
+      data: { status: "REJECTED", authorized: false },
+    });
+  });
+
+  it("ni el dueño ni un GUARD pueden responder la solicitud", async () => {
+    expect((await callPatch("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904", { status: "APPROVED" })).status).toBe(403);
+    expect((await callPatch("GUARD", "2e98003e-b65c-535c-a204-2f4b3fd96a69", { status: "APPROVED" })).status).toBe(403);
+    expect(prisma.vehicle.update).not.toHaveBeenCalled();
+  });
+
+  it("no se puede autorizar un vehículo pendiente saltándose la aprobación", async () => {
+    const res = await callPatch("GUARD", "2e98003e-b65c-535c-a204-2f4b3fd96a69", { authorized: true });
+    expect(res.status).toBe(409);
+    expect(prisma.vehicle.update).not.toHaveBeenCalled();
+  });
+
+  it("un ADMIN de otra organización no puede aprobar el vehículo", async () => {
+    const res = await callPatch("ADMIN", "ab0ad969-64d9-5fe1-aa2a-7329a0ae4c88", { status: "APPROVED" }, ORG_B);
+    expect(res.status).toBe(404);
+    expect(prisma.vehicle.update).not.toHaveBeenCalled();
+    expect(prisma.notification.create).not.toHaveBeenCalled();
   });
 });
 
@@ -95,7 +144,7 @@ describe("DELETE /api/vehicles/[id]", () => {
   });
 
   it("rechaza a un USER que no es el dueño (IDOR)", async () => {
-    const res = await callDelete("USER", "user-2");
+    const res = await callDelete("USER", "cfc0e503-c26d-5c01-a960-ade969677185");
     expect(res.status).toBe(403);
   });
 
@@ -106,7 +155,7 @@ describe("DELETE /api/vehicles/[id]", () => {
   });
 
   it("un ADMIN de otra organización no puede eliminar el vehículo", async () => {
-    const res = await callDelete("ADMIN", "admin-b", ORG_B);
+    const res = await callDelete("ADMIN", "ab0ad969-64d9-5fe1-aa2a-7329a0ae4c88", ORG_B);
     expect(res.status).toBe(404);
     expect(prisma.vehicle.delete).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();

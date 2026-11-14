@@ -17,6 +17,7 @@ describe("loadActor", () => {
     vi.mocked(prisma.membership.findUnique).mockResolvedValue({
       role: "GUARD",
       active: true,
+      status: "ACTIVE",
       user: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db", email: "p@test.cl", name: "Persona" },
       organization: { status: "ACTIVE" },
     } as never);
@@ -25,6 +26,18 @@ describe("loadActor", () => {
       expect.objectContaining({ where: { userId_organizationId: { userId: "1185bc8e-750c-4561-86bc-b2da85fe00db", organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" } } })
     );
     expect(actor).toMatchObject({ id: "1185bc8e-750c-4561-86bc-b2da85fe00db", role: "GUARD", active: true, organizationId: "d087736a-ff3b-443e-8f72-6f1f2d12d25d" });
+  });
+
+  it("una solicitud pendiente nunca abre la organización, aunque quede activa", async () => {
+    vi.mocked(prisma.membership.findUnique).mockResolvedValue({
+      role: "USER",
+      active: true,
+      status: "PENDING",
+      user: { id: "1185bc8e-750c-4561-86bc-b2da85fe00db", email: "p@test.cl", name: "Persona" },
+      organization: { status: "ACTIVE" },
+    } as never);
+    const actor = await loadActor("1185bc8e-750c-4561-86bc-b2da85fe00db", "d087736a-ff3b-443e-8f72-6f1f2d12d25d");
+    expect(actor?.active).toBe(false);
   });
 
   it("sin membresía en esa organización no hay sesión", async () => {

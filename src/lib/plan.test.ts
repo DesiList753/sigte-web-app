@@ -52,11 +52,11 @@ describe("limitBlock", () => {
   it("cuenta solo los registros activos de la propia organización", async () => {
     await limitBlock("1880a14e-add6-4978-8853-156bf346bda4", basico, "users");
     expect(prisma.membership.count).toHaveBeenCalledWith({
-      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, role: { in: ["USER", "ADMIN"] } },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, status: "ACTIVE", role: { in: ["USER", "ADMIN"] } },
     });
     await limitBlock("1880a14e-add6-4978-8853-156bf346bda4", basico, "guards");
     expect(prisma.membership.count).toHaveBeenLastCalledWith({
-      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, role: "GUARD" },
+      where: { organizationId: "1880a14e-add6-4978-8853-156bf346bda4", active: true, status: "ACTIVE", role: "GUARD" },
     });
   });
 
