@@ -136,16 +136,20 @@ export default function AdminEventsPage() {
     return () => clearTimeout(t);
   }, [load]);
 
-  function openCreate(presetKind: EventKind = "EVENT") {
+  function applyKind(next: EventKind) {
+    setKind(next);
+    setDisableEntry(next !== "NOTICE");
+    setScheduleMode(next === "EVENT" ? "SCHEDULED" : "NOW");
+  }
+
+  function openCreate() {
     const now = new Date();
     const inFourHours = new Date(now.getTime() + 4 * 3600_000);
     setEditing(null);
-    setKind(presetKind);
+    applyKind("EVENT");
     setTitle("");
     setDescription("");
     setSelectedBlockIds([]);
-    setDisableEntry(presetKind !== "NOTICE");
-    setScheduleMode(presetKind === "EVENT" ? "SCHEDULED" : "NOW");
     setStartsAtLocal(toLocalDatetimeInput(now));
     setEndsAtLocal(toLocalDatetimeInput(inFourHours));
     setShowBanner(true);
@@ -351,7 +355,7 @@ export default function AdminEventsPage() {
   const nonDefaultBlocks = blocks.filter((b) => !b.isDefault);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="app-page">
       <div className="row between" style={{ marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
         <div>
           <h1 style={{ fontFamily: "var(--ff-display)", fontSize: 24 }}>
@@ -362,29 +366,9 @@ export default function AdminEventsPage() {
           </p>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn danger"
-            onClick={() => openCreate("EMERGENCY")}
-          >
-            <I name="shieldAlert" size={16} />
-            Declarar urgencia
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => openCreate("NOTICE")}
-          >
-            <I name="megaphone" size={16} />
-            Enviar aviso
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => openCreate("EVENT")}
-          >
+          <button type="button" className="btn primary" onClick={openCreate}>
             <I name="plus" size={16} />
-            Nuevo evento
+            Nuevo evento o aviso
           </button>
         </div>
       </div>
@@ -555,7 +539,7 @@ export default function AdminEventsPage() {
         {visibleEvents.length === 0 && (
           <Card>
             <div className="col center" style={{ padding: "42px 16px", gap: 8, textAlign: "center" }}>
-              <I name="calendar" size={36} style={{ color: "var(--accent-700)" }} />
+              <I name="calendar" size={36} style={{ color: "var(--accent-ink-strong)" }} />
               <p style={{ fontWeight: 600 }}>
                 {tab === "CURRENT"
                   ? "No hay eventos activos ni programados"
@@ -578,23 +562,14 @@ export default function AdminEventsPage() {
           <form onSubmit={saveEvent} className="col" style={{ gap: 14 }}>
             <div className="field">
               <span className="field-lbl">Tipo</span>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
                 {KIND_OPTIONS.map((k) => {
                   const selected = kind === k.id;
                   return (
                     <button
                       key={k.id}
                       type="button"
-                      onClick={() => {
-                        setKind(k.id);
-                        if (!editing) {
-                          if (k.id === "NOTICE") setDisableEntry(false);
-                          if (k.id === "EMERGENCY") {
-                            setDisableEntry(true);
-                            setScheduleMode("NOW");
-                          }
-                        }
-                      }}
+                      onClick={() => (editing ? setKind(k.id) : applyKind(k.id))}
                       style={{
                         textAlign: "left",
                         padding: "10px 12px",
@@ -631,7 +606,7 @@ export default function AdminEventsPage() {
                 maxLength={120}
                 placeholder={
                   kind === "EMERGENCY"
-                    ? "Ej: Urgencia — Cierre temporal Estacionamiento 1"
+                    ? "Ej: Cierre temporal del Estacionamiento 1"
                     : kind === "EVENT"
                     ? "Ej: Feria de Exposición en Estacionamientos 3 y 4"
                     : "Ej: Aviso de operación en estacionamientos"
