@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Solo en `next dev`: permite abrir la app desde otro dispositivo de la red
+  // local (p. ej. el teléfono en http://192.168.x.x:3000). Sin esto, Next
+  // bloquea los recursos de desarrollo y la página no hidrata.
+  allowedDevOrigins: ["192.168.*.*"],
 
   async headers() {
     return [

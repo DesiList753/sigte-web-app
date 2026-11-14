@@ -22,6 +22,16 @@ export function QrScanner({ onScan, onClose }: { onScan: (text: string) => void;
     let controls: IScannerControls | null = null;
     let done = false;
     const reader = new BrowserQRCodeReader();
+    // En teléfonos con linterna, `stop()` de @zxing apaga la cámara y luego
+    // intenta apagar la linterna sobre la pista ya detenida; Chrome rechaza esa
+    // promesa ("setPhotoOptions failed"). Se ignora: la cámara ya quedó cerrada.
+    const stop = () => {
+      try {
+        void Promise.resolve(controls?.stop()).catch(() => {});
+      } catch {
+        /* cámara ya cerrada */
+      }
+    };
 
     async function start() {
       if (typeof window === "undefined") return;
@@ -36,18 +46,23 @@ export function QrScanner({ onScan, onClose }: { onScan: (text: string) => void;
       const video = videoRef.current;
       if (!video) return;
       try {
-        controls = await reader.decodeFromConstraints(
-          { video: { facingMode: "environment" } },
-          video,
-          (result) => {
-            if (result && !done) {
-              done = true;
-              onScanRef.current(result.getText());
-              controls?.stop();
-            }
+        // La cámara se pide aparte para poder soltarla sin tocar el <video> si el
+        // efecto ya se desmontó (en desarrollo, React monta dos veces). Si se
+        // dejara a @zxing, su limpieza vaciaría el <video> de la segunda montura
+        // y la vista quedaría en negro.
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (done) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        controls = await reader.decodeFromStream(stream, video, (result) => {
+          if (result && !done) {
+            done = true;
+            onScanRef.current(result.getText());
+            stop();
           }
-        );
-        if (done) controls.stop();
+        });
+        if (done) stop();
       } catch (e) {
         const name = (e as { name?: string })?.name;
         setError(
@@ -61,7 +76,7 @@ export function QrScanner({ onScan, onClose }: { onScan: (text: string) => void;
     start();
     return () => {
       done = true;
-      controls?.stop();
+      stop();
     };
   }, []);
 
