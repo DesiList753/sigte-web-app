@@ -142,7 +142,7 @@ Cada endpoint de la API tiene pruebas que verifican que un usuario no puede leer
 ## Seguridad
 
 - **Sesión:** cookie `__Host-` `httpOnly` con un JWT HS256 (12 h para la operación, 7 días para conductores). En cada petición se revisa en la base que el usuario siga activo, que su organización esté activa y que su rol no haya cambiado.
-- **Datos personales:** patentes y RUT cifrados con AES-256-GCM e índice ciego (búsqueda solo exacta). Identificadores UUID v4. La caseta solo ve el veredicto, `Nombre I.` y la patente enmascarada.
+- **Datos personales:** patentes y RUT cifrados con AES-256-GCM e índice ciego (búsqueda solo exacta). Identificadores UUID v4. La caseta solo ve el veredicto, `Nombre I.`, la patente y la descripción del vehículo.
 - **QR:** JWT de 5 minutos y de un solo uso (`jti` consumido en la misma transacción que el acceso).
 - **Cámaras LPR:** clave por dispositivo (solo se guarda su hash) y heartbeat; sin señal por 5 s, la caseta pasa a QR o credencial.
 - **Contraseñas:** `bcrypt`, 8 caracteres o más. Sin bloqueo de cuenta: tras 2 fallos (en la sesión o sobre la cuenta) se exige Cloudflare Turnstile, con cuotas por sesión y un umbral global.

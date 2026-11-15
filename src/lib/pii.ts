@@ -40,17 +40,17 @@ export function readPlate(v: { id: string; plateCipher: string }): string {
 type WithCipher = { id: string; plateCipher: string; plateIndex?: string; activePlateIndex?: string | null };
 
 /**
- * Vehículo listo para enviar al cliente: sin texto cifrado ni índices, con la
- * patente descifrada (`view: "full"`) o enmascarada (`view: "masked"`).
+ * Vehículo listo para enviar al cliente: sin texto cifrado ni índices y con la
+ * patente descifrada. La patente completa es un dato operativo (el guardia la
+ * coteja con el vehículo físico); se descifra solo en el servidor.
  */
-export function toVehicleJSON<T extends WithCipher>(v: T, view: "full" | "masked" = "full") {
+export function toVehicleJSON<T extends WithCipher>(v: T) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { plateCipher, plateIndex, activePlateIndex, ...rest } = v;
-  const plate = readPlate(v);
-  return { ...rest, plate: view === "full" ? plate : maskPlate(plate) };
+  return { ...rest, plate: readPlate(v) };
 }
 
-/** Patente enmascarada para mensajes y registros secundarios (notificaciones, AuditLog). */
+/** Patente enmascarada para lo que queda guardado en claro (notificaciones, AuditLog). */
 export function maskedPlateOf(v: { id: string; plateCipher: string }): string {
   return maskPlate(readPlate(v));
 }
@@ -84,7 +84,8 @@ export type GuardVerdict = {
   autorizado: boolean;
   motivo?: "VEHICULO_NO_AUTORIZADO";
   nombreApellido: string;
-  patenteEnmascarada: string;
+  /** Patente completa: dato operativo para cotejar el vehículo físico. */
+  patente: string;
   /** Marca, modelo y color: no identifican a la persona y ayudan a cotejar el vehículo físico. */
   vehiculo: string;
   /** UUID opaco: necesario para MANUAL, salidas y reubicaciones. */
@@ -98,7 +99,7 @@ export const GUARD_VERDICT_KEYS: readonly (keyof GuardVerdict)[] = [
   "autorizado",
   "motivo",
   "nombreApellido",
-  "patenteEnmascarada",
+  "patente",
   "vehiculo",
   "vehicleRef",
   "bloque",
@@ -120,7 +121,7 @@ export function toGuardVerdict(v: VerdictInput): GuardVerdict {
     veredicto: v.authorized ? "ALLOW" : "DENY",
     autorizado: v.authorized,
     nombreApellido: maskName(v.owner.name),
-    patenteEnmascarada: maskedPlateOf(v),
+    patente: readPlate(v),
     vehiculo: [[v.make, v.model].filter(Boolean).join(" "), v.color].filter(Boolean).join(" · "),
     vehicleRef: v.id,
     bloque: v.currentBlock ? { id: v.currentBlock.id, name: v.currentBlock.name } : null,

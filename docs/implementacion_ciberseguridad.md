@@ -18,13 +18,13 @@
 | D4 | LPR | Endpoint `POST /api/access/lpr` con claves de dispositivo por organización (`LprDevice`), heartbeat persistido y conmutación a QR/credencial. |
 | D5 | Identificadores | **Migrar todos los modelos a UUID v4** (`@default(uuid()) @db.Uuid`), incluidas las PK y FK existentes. |
 | D6 | Endpoints | Se **reusan las rutas actuales** (`/api/qr`, `/api/access`, `/api/access/lookup`). Rutas nuevas: `/api/access/lpr`, `/api/platform/audit/verify`, `/api/platform/retention`, `/api/cron/*`, `/api/lpr-devices`. Lo global (cadena de auditoría, depuración) es de `SUPER_ADMIN` y del cron. |
-| D7 | Vista del guardia | Veredicto, `Nombre I.` y **patente enmascarada** (`BB**12`). Sin RUT, correo, credencial, rol ni infracciones. |
-| D8 | Ocupación del guardia | `/guard/occupancy` se mantiene como **lista minimizada**: patente enmascarada, `Nombre I.` y bloque, con búsqueda exacta por patente en el servidor. Se conservan las acciones de mover y registrar salida. |
+| D7 | Vista del guardia | Veredicto, `Nombre I.` y **patente completa**. Sin RUT, correo, credencial, rol ni infracciones. *[val.]* (15 de noviembre de 2026) Antes era la patente enmascarada (`BB**12`); se muestra completa porque la patente es un dato operativo: el guardia la coteja con el vehículo físico, donde ya es visible. El enmascaramiento queda en lo que se guarda en claro (notificaciones y `AuditLog.detail`). |
+| D8 | Ocupación del guardia | `/guard/occupancy` se mantiene como **lista minimizada**: patente, `Nombre I.` y bloque, con búsqueda exacta por patente en el servidor. Se conservan las acciones de mover y registrar salida. |
 | D9 | Operaciones `MANUAL` | La nota es **obligatoria solo en ingresos** (`MANUAL` + `IN`). Las salidas (`MANUAL` + `OUT`) aceptan `vehicleId` sin nota. Todas se encadenan. |
 | D10 | Eliminación de bloques | **Borrado lógico** (`ParkingBlock.archivedAt`), igual que en los vehículos. |
 | D11 | Repositorio | *[val.]* Una sola rama **`feat/seguridad`** con un commit por fase (`feat(sec-<n>): …`) y **un PR a `main`** de **`origin` (`ismv-dev/sigte-web-app`)**, con protecciones de rama y checks obligatorios. Se fusiona con *merge commit* (no *squash*) para conservar un commit por fase. Después se sincroniza con `upstream` (`DesiList753`). |
 | — | Previas (memoria del proyecto) | Rutas planas, marca por organización como datos, **una sola cadena `SecurityAuditLog` global** con `organizationId` sellado en cada eslabón. |
-| — | *[val.]* Fuera del plan | Las fases **R** (reporte de robo), **C** (conductores secundarios) y **D** (importación/exportación e invitaciones) y la antigua **D12** (veredicto ante robo o bloqueo) no forman parte del marco del PDF. Son funciones del producto y no se documentan aquí ni en la tesina. *[impl.]* No se implementan: la rama `feat/seguridad` se rehízo desde `main` solo con las fases de este plan, y el código anterior de R y C se descartó. |
+| — | *[val.]* Fuera del plan | Las fases **R** (reporte de robo), **C** (conductores secundarios) y **D** (importación/exportación e invitaciones) y la antigua **D12** (veredicto ante robo o bloqueo) no forman parte del marco del PDF. Son funciones del producto y no se documentan aquí ni en la tesina. *[impl.]* No se implementan: la rama `feat/seguridad` se rehízo desde `main` solo con las fases de este plan, y el código anterior de R y C se descartó. *[impl.]* Las invitaciones y solicitudes de ingreso llegaron después desde `main` como funciones del producto. No son propuestas del marco, pero quedaron bajo sus controles (ver riesgo 11 de la sección 4). |
 | — | *[val.]* Anclaje externo | **No se implementa** el anclaje diario de la cadena por correo. El truncamiento de la cola de la cadena por un superusuario queda como **limitación declarada** (capítulo 5.4) y como trabajo futuro. |
 
 ---
@@ -37,7 +37,7 @@
 |------|------------------|-------------------|--------|
 | RT-01 / RQ-05 | Token efímero firmado, TTL ≤ 5 min, `jti` de un solo uso en `UsedNonce` | [src/lib/qr.ts](../src/lib/qr.ts): formato propio `sigte:v1:<vehicleId>:<iat>:<hmac>` con TTL de 5 min y `timingSafeEqual` | Falta `jti`, la tabla de nonces y el consumo atómico. El QR se puede reutilizar durante 5 min. |
 | RT-02 / RQ-06 | RBAC del lado del servidor, anti-BOLA/BFLA | `withTenant`/`withPlatform` en [src/lib/api.ts](../src/lib/api.ts) revalidan rol y membresía en BD en cada petición. [src/proxy.ts](../src/proxy.ts) protege las páginas. | Cubierto en lo esencial. Faltan la validación del formato de los IDs y los eventos `RBAC_DENIED`. |
-| RT-03 / RQ-03 | La caseta recibe solo veredicto, nombre minimizado y patente enmascarada | `/api/access/lookup` devuelve el `owner` completo (nombre, correo, credencial, rol), `openInfractions` y la patente. `/guard/search` busca por nombre o correo. | No se cumple. |
+| RT-03 / RQ-03 | La caseta recibe solo veredicto, nombre minimizado y patente | `/api/access/lookup` devuelve el `owner` completo (nombre, correo, credencial, rol), `openInfractions` y la patente. `/guard/search` busca por nombre o correo. | No se cumple. |
 | RT-04 / RQ-10 | UUID v4, AES-256-GCM e índice ciego | `cuid()` en todos los modelos. `Vehicle.plate` y `User.rut` en texto claro. La patente aparece en claro en notificaciones y en `AuditLog.detail`. | No se cumple. |
 | RT-05 | Depuración programada (≥ 3 años) | No existe | Falta completa. |
 | RT-06 / RQ-04 | Cadena HMAC con `K_audit`, append-only y triggers | `AuditLog` plano, editable y sin cadena | Falta completa. |
@@ -438,7 +438,7 @@ model User {
 | [src/app/api/users/[id]/route.ts](../src/app/api/users/[id]/route.ts) | El detalle para editar entrega el RUT completo a ADMIN y registra `PII_VIEW`. Al editar el RUT se recalculan el cifrado y el índice. |
 | [src/app/api/auth/register/route.ts](../src/app/api/auth/register/route.ts) | La colisión de RUT pasa a ser `findUnique({ rutIndex })`; la comparación "el RUT no coincide con el de tu cuenta" se hace por índice. |
 | `/api/auth/me`, `/user` | El titular ve su propio RUT completo (descifrado). |
-| `/api/access` (GET y CSV) | Se descifra la patente para ADMIN con `REPORTS`. Para GUARD, enmascarada. |
+| `/api/access` (GET y CSV) | Se descifra la patente en el servidor, también para GUARD (D7). El CSV exige `REPORTS`. |
 | [src/app/api/access/route.ts](../src/app/api/access/route.ts), [src/app/api/infractions/route.ts](../src/app/api/infractions/route.ts) | Los mensajes de `Notification` usan `maskPlate(...)`, nunca la patente en claro. |
 | `AuditLog.detail` (vehicles, infractions, users) | `{ plate }` pasa a `{ vehicleId, plate: maskPlate(p) }`; `{ email }` pasa a `{ userId, email: maskEmail(e) }`. |
 
@@ -483,7 +483,7 @@ model UsedNonce {
 
 ### Flujo
 
-1. **Emisión** `GET /api/qr` (USER dueño, o GUARD/ADMIN): `signQrToken`. Rate limit `QR` de 10/min por sesión (Fase 8). La respuesta trae `dataUrl` y `expiresAt`, sin la patente en claro (`maskPlate`).
+1. **Emisión** `GET /api/qr` (USER dueño, o GUARD/ADMIN): `signQrToken`. Rate limit `QR` de 10/min por sesión (Fase 8). La respuesta trae `dataUrl`, `expiresAt` y la patente del vehículo (D7).
 2. **Consulta** `GET /api/access/lookup?qr=`: verifica la firma, el TTL y la organización, **y consulta** si el `jti` ya existe en `UsedNonce`. No consume. Responde `qrError: "invalido" | "expirado" | "usado"`.
 3. **Registro** `POST /api/access` con `method: "QR"`: **exige `qrToken` y rechaza `vehicleId`** (corrige el defecto 2). Schema Zod como unión discriminada:
 
@@ -520,22 +520,22 @@ type GuardVerdict = {
   autorizado: boolean;
   motivo?: "VEHICULO_NO_AUTORIZADO" | "MIEMBRO_INACTIVO" | "BLOQUE_CERRADO" | "QR_USADO" | "QR_EXPIRADO";
   nombreApellido: string;       // maskName → "Juan P."
-  patenteEnmascarada: string;   // maskPlate → "BB**12"
+  patente: string;              // readPlate → "BBCL12" (D7)
   vehicleRef: string;           // UUID opaco, necesario para MANUAL y salidas
 };
 ```
 
 - `GET /api/access/lookup`: un GUARD recibe **solo** `GuardVerdict`. Un ADMIN recibe además la patente completa y el nombre completo, porque gestiona la organización. Se elimina `openInfractions` de la respuesta al guardia.
 - `GET /api/vehicles` con rol GUARD: solo acepta `plate` (índice exacto) o `credential` (exacta). Sin búsqueda por nombre o correo, y la respuesta es una lista de `GuardVerdict`.
-- *[rev.] D8* `GET /api/vehicles?inside=true` con rol GUARD (pantalla [src/app/guard/occupancy/page.tsx](../src/app/guard/occupancy/page.tsx)): devuelve una lista de `GuardVerdict` con `bloque` (`{ id, name }`), sin correo ni credencial. El filtro del cliente por nombre y correo se elimina. La búsqueda pasa al servidor como `?inside=true&plate=` (índice exacto). Las acciones de mover (`/api/vehicles/[id]/move`) y registrar salida usan `vehicleRef`. Los mensajes de confirmación ("¿Registrar SALIDA de …?") muestran la patente enmascarada.
-- `GET /api/access` (historial del guardia, [src/app/guard/history/page.tsx](../src/app/guard/history/page.tsx)): patente enmascarada y `Nombre I.`.
-- `GET /api/infractions` para GUARD: patente enmascarada y sin datos del dueño.
-- UI: [src/app/guard/page.tsx](../src/app/guard/page.tsx) y [src/app/guard/search/page.tsx](../src/app/guard/search/page.tsx) muestran un veredicto grande (verde o rojo), `Nombre I.` y la patente enmascarada. Se quitan correo, credencial, chip de rol y badge de infracciones, y el texto de ayuda pasa a "Por patente o credencial".
-- *[rev.]* El `GuardVerdict` suma `vehiculo` (marca, modelo y color) y `bloque`. No son datos de la persona y reducen el riesgo residual de D7: con la patente enmascarada, el guardia también coteja el vehículo físico. *[val.]* Sin `forzable` ni `requiereConductor` (fases R y C, fuera del plan). *[impl.]* El veredicto es el de `main`: `ALLOW` si el vehículo está autorizado y `DENY` con `motivo: "VEHICULO_NO_AUTORIZADO"` si no; no hay ingreso forzado.
+- *[rev.] D8* `GET /api/vehicles?inside=true` con rol GUARD (pantalla [src/app/guard/occupancy/page.tsx](../src/app/guard/occupancy/page.tsx)): devuelve una lista de `GuardVerdict` con `bloque` (`{ id, name }`), sin correo ni credencial. El filtro del cliente por nombre y correo se elimina. La búsqueda pasa al servidor como `?inside=true&plate=` (índice exacto). Las acciones de mover (`/api/vehicles/[id]/move`) y registrar salida usan `vehicleRef`. Los mensajes de confirmación ("¿Registrar SALIDA de …?") muestran la patente.
+- `GET /api/access` (historial del guardia, [src/app/guard/history/page.tsx](../src/app/guard/history/page.tsx)): patente completa y `Nombre I.`.
+- `GET /api/infractions` para GUARD: patente completa y sin datos del dueño.
+- UI: [src/app/guard/page.tsx](../src/app/guard/page.tsx) y [src/app/guard/search/page.tsx](../src/app/guard/search/page.tsx) muestran un veredicto grande (verde o rojo), `Nombre I.` y la patente. Se quitan correo, credencial, chip de rol y badge de infracciones, y el texto de ayuda pasa a "Por patente o credencial".
+- *[rev.]* El `GuardVerdict` suma `vehiculo` (marca, modelo y color) y `bloque`. No son datos de la persona y, junto con la patente, permiten cotejar el vehículo físico. *[val.]* Sin `forzable` ni `requiereConductor` (fases R y C, fuera del plan). *[impl.]* El veredicto es el de `main`: `ALLOW` si el vehículo está autorizado y `DENY` con `motivo: "VEHICULO_NO_AUTORIZADO"` si no; no hay ingreso forzado.
 - *[rev.]* Exposiciones adicionales cerradas: la búsqueda del guardia tenía un alcance "Todos los registrados" que listaba toda la organización y buscaba por nombre y correo (ahora exige patente o credencial exactas), y el dashboard mostraba al guardia el nombre completo de los dueños en el ranking (ahora `Nombre I.`).
 - *[rev.]* Las pantallas de caseta piden `GET /api/vehicles?view=guard`: un ADMIN que atiende la caseta también recibe la vista minimizada.
 - Prueba automática de *allowlist*: un test recorre las respuestas de los endpoints de GUARD y falla si aparece una clave fuera de `GuardVerdict` (evidencia de RQ-03).
-- Limitación aceptada (D7): con la patente enmascarada, el guardia compara solo los caracteres visibles con la patente física. El riesgo residual de un QR prestado entre dos vehículos con el mismo prefijo y sufijo queda documentado en el capítulo 5.
+- *[val.]* (15 de noviembre de 2026) Se elimina la limitación que tenía D7: con la patente completa, el guardia la compara entera con la patente física y detecta un QR prestado a otro vehículo, aunque ambas patentes compartan prefijo y sufijo. La allowlist (RQ-03) sigue impidiendo RUT, correo, credencial, rol, infracciones y nombre completo.
 
 ---
 
@@ -639,7 +639,7 @@ model LprDevice {
 - Wrapper `withLprDevice`: lee `X-LPR-API-Key`, busca por `keyPrefix`, compara el hash con `timingSafeEqual` y exige `active`, sin `revokedAt` y organización `ACTIVE`. Si falla, responde 401 y registra `LPR_KEY_INVALID` (HIGH). Cuota `LPR` por dispositivo.
 - Cuerpo (Zod `.strict()`): `{ captureId: string, plate: string, direction: "IN"|"OUT", confidence: number(0..1), capturedAt: ISO8601 }`.
 - Lógica: `plateWhere(org, plate)` (índice ciego, B-tree único) y reglas de bloque y evento iguales a las de `POST /api/access`. Si `confidence < LPR_MIN_CONFIDENCE` (0,85), responde `DENY` con `motivo: "BAJA_CONFIANZA"` y no registra el acceso: lo resuelve el guardia por QR o credencial. Si hay veredicto, en una transacción: `accessLog.create({ method: "PLATE", guardId: null, lprDeviceId, lprCaptureId })` y `appendChain`. Un `captureId` repetido devuelve el veredicto original (idempotencia).
-- Respuesta minimizada: `{ veredicto, autorizado, patenteEnmascarada, gateId, motivo? }`.
+- Respuesta minimizada: `{ veredicto, autorizado, patente, gateId, motivo? }`. El aviso al dueño lleva la patente enmascarada.
 
 ### Heartbeat y conmutación (≤ 5 s)
 
@@ -772,7 +772,7 @@ Una rama `test/ci-gate` con un secreto ficticio con formato real (por ejemplo, u
 | RQ-04 | Script que hace `UPDATE`/`DELETE` como `sigte_app` (debe fallar por trigger o permisos) y como propietario con triggers desactivados (`verifyChain` debe fallar en esa secuencia) | integración | 100 % de detección |
 | RQ-05 | 20 `POST` concurrentes con el mismo QR; token vencido; firma alterada; `alg: none`; `aud` distinta | integración | exactamente 1 × 201, 19 × 409; el resto 422 |
 | RQ-06 | Matriz automática: se enumeran todos los `route.ts` y se invocan con sesiones USER, GUARD, ADMIN, SUPER_ADMIN y de otra organización | integración | 100 % de 401/403 esperados |
-| | *[impl.]* `src/app/api/rbac-matrix.test.ts` (suite unitaria): lee el envoltorio y los `roles` de cada método y espera 401 sin sesión y 403 con cada rol no permitido (124 casos). Una ruta sin envoltorio falla hasta declararla pública con su motivo. El aislamiento entre organizaciones lo cubren las pruebas `onlyInOrg`/`scopedTo` de cada ruta | unitaria | 0 fallos |
+| | *[impl.]* `src/app/api/rbac-matrix.test.ts` (suite unitaria): lee el envoltorio y los `roles` de cada método y espera 401 sin sesión y 403 con cada rol no permitido (140 casos tras integrar `main`, incluidas las rutas `withAccount`). Una ruta sin envoltorio falla hasta declararla pública con su motivo. El aislamiento entre organizaciones lo cubren las pruebas `onlyInOrg`/`scopedTo` de cada ruta | unitaria | 0 fallos |
 | RQ-07 | Batería de eventos (login fallido, CAPTCHA, replay, RBAC) y verificación de que cada uno queda en `SecurityEvent` sin PII | integración | ≥ 95 % de cobertura |
 | RQ-08 | Detener el heartbeat de un dispositivo y medir el tiempo hasta que la PWA del guardia muestra el aviso | manual instrumentada | ≤ 5 s |
 | RQ-09 | Rama `test/ci-gate` | CI | el pipeline falla |

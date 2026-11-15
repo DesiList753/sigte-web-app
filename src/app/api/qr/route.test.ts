@@ -39,8 +39,7 @@ describe("GET /api/qr", () => {
     const res = await callGet("USER", "d6d77053-92bc-4af6-8332-8bea8c4c6904");
     expect(res.status).toBe(200);
     const body = await res.json();
-    // Fase 6: la respuesta solo lleva la patente enmascarada.
-    expect(body.vehicle.plate).toBe("AB**34");
+    expect(body.vehicle.plate).toBe("AB1234");
 
     const verified = await verifyQrToken(body.token, ORG_A);
     expect(verified).toMatchObject({ ok: true, vehicleId: "99b5202f-f181-4828-8461-3571f0f67f94", issuedBy: "d6d77053-92bc-4af6-8332-8bea8c4c6904" });

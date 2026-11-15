@@ -26,12 +26,12 @@ type Totals = {
   defaultBlockId: string | null;
 };
 
-/** Veredicto minimizado de caseta (Fase 7, D8): patente enmascarada y "Nombre I.". */
+/** Veredicto minimizado de caseta (Fase 7, D8): patente y "Nombre I.". */
 type Vehicle = {
   veredicto: "ALLOW" | "DENY";
   motivo?: string;
   nombreApellido: string;
-  patenteEnmascarada: string;
+  patente: string;
   vehiculo: string;
   vehicleRef: string;
   bloque: { id: string; name: string } | null;
@@ -85,13 +85,13 @@ export default function GuardLive() {
     });
     const data = await r.json();
     if (!r.ok) return toast.error(data.error ?? "Error");
-    toast.success(`${v.patenteEnmascarada} movido: ${data.from} → ${data.to}`);
+    toast.success(`${v.patente} movido: ${data.from} → ${data.to}`);
     setSelected(null);
     loadAll();
   }
 
   async function registerExit(v: Vehicle) {
-    if (!confirm(`¿Registrar SALIDA de ${v.patenteEnmascarada} (${v.nombreApellido})?`)) return;
+    if (!confirm(`¿Registrar SALIDA de ${v.patente} (${v.nombreApellido})?`)) return;
     const r = await fetch("/api/access", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -103,7 +103,7 @@ export default function GuardLive() {
     });
     const data = await r.json();
     if (!r.ok) return toast.error(data.error ?? "Error");
-    toast.success(`${v.patenteEnmascarada} salió del estacionamiento`);
+    toast.success(`${v.patente} salió del estacionamiento`);
     setSelected(null);
     loadAll();
   }
@@ -230,7 +230,7 @@ export default function GuardLive() {
               {filtered.map((v) => (
                 <tr key={v.vehicleRef} style={{ cursor: "pointer" }} onClick={() => setSelected(v)}>
                   <td>
-                    <Plate size="sm">{v.patenteEnmascarada}</Plate>
+                    <Plate size="sm">{v.patente}</Plate>
                   </td>
                   <td>
                     <div style={{ fontWeight: 600 }}>{v.nombreApellido}</div>
@@ -287,7 +287,7 @@ function VehicleDialog({
   return (
     <Modal title="Detalle del vehículo" onClose={onClose}>
       <div style={{ marginBottom: 12 }}>
-        <Plate size="lg">{vehicle.patenteEnmascarada}</Plate>
+        <Plate size="lg">{vehicle.patente}</Plate>
         <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>{vehicle.vehiculo || "—"}</div>
       </div>
 

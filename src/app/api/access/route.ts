@@ -39,11 +39,11 @@ export const GET = withTenant(async (req, { session }) => {
     },
   });
 
-  // Fase 5/7: patente descifrada en el servidor; el guardia la recibe enmascarada
-  // y con el dueño como "Nombre I.".
+  // Fase 5/7: patente descifrada en el servidor (dato operativo); el guardia
+  // recibe al dueño como "Nombre I.".
   const guardView = session.role === "GUARD";
   const view = logs.map(({ vehicle, ...l }) => {
-    const v = toVehicleJSON(vehicle, guardView ? "masked" : "full");
+    const v = toVehicleJSON(vehicle);
     return { ...l, vehicle: { ...v, owner: v.owner && { ...v.owner, name: guardView ? maskName(v.owner.name) : v.owner.name } } };
   });
 
@@ -215,7 +215,7 @@ export const POST = withTenant(
     }
 
     return NextResponse.json(
-      { log: { ...log, vehicle: toVehicleJSON(vehicle, session.role === "GUARD" ? "masked" : "full") }, authorized: vehicle.authorized, warning },
+      { log: { ...log, vehicle: toVehicleJSON(vehicle) }, authorized: vehicle.authorized, warning },
       // RQ-01: latencia medida en servidor (incluye el candado de la cadena).
       { status: 201, headers: { "Server-Timing": `app;dur=${(performance.now() - started).toFixed(1)}` } }
     );

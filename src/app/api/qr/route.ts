@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, withTenant } from "@/lib/api";
 import { signQrToken } from "@/lib/qr";
 import { isUuid } from "@/lib/ids";
-import { maskedPlateOf } from "@/lib/pii";
+import { readPlate } from "@/lib/pii";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
@@ -34,8 +34,7 @@ export const GET = withTenant(async (req, { session }) => {
   return NextResponse.json({
     token,
     dataUrl,
-    // Fase 6: la respuesta no lleva la patente en claro.
-    vehicle: { id: vehicle.id, plate: maskedPlateOf(vehicle) },
+    vehicle: { id: vehicle.id, plate: readPlate(vehicle) },
     expiresAt: expiresAt.getTime(),
   });
 }, { feature: "QR", rateLimit: "QR" });

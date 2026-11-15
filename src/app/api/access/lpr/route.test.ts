@@ -101,8 +101,7 @@ describe("POST /api/access/lpr (Fase 9)", () => {
     expect(res.status).toBe(201);
     expect(res.headers.get("server-timing")).toMatch(/^app;dur=/);
     const body = await res.json();
-    expect(body).toMatchObject({ veredicto: "ALLOW", autorizado: true, patenteEnmascarada: "BB**12", gateId: "Acceso norte" });
-    expect(JSON.stringify(body)).not.toContain("BBCL12");
+    expect(body).toMatchObject({ veredicto: "ALLOW", autorizado: true, patente: "BBCL12", gateId: "Acceso norte" });
     expect(prisma.accessLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ method: "PLATE", guardId: null, lprDeviceId: DEVICE_ID, lprCaptureId: "cap-1" }),

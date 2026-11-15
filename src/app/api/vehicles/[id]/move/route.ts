@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, parseJson, withTenant } from "@/lib/api";
 import { findBlockingEventForBlock } from "@/lib/events";
 import { actorRef, sealAccess } from "@/lib/audit";
-import { maskedPlateOf, readPlate } from "@/lib/pii";
+import { readPlate } from "@/lib/pii";
 
 const moveSchema = z.object({
   blockId: idParam,
@@ -65,7 +65,7 @@ export const POST = withTenant<{ id: string }>(
 
     return NextResponse.json({
       ok: true,
-      vehicle: { id: vehicle.id, plate: session.role === "GUARD" ? maskedPlateOf(vehicle) : readPlate(vehicle) },
+      vehicle: { id: vehicle.id, plate: readPlate(vehicle) },
       from,
       to: target.name,
     });

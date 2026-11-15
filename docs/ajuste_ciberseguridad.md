@@ -4,6 +4,8 @@
 > **Cómo leerlo:** la sección 1 resume los cambios de fondo. La sección 2 lista los ajustes transversales que se repiten en todo el documento. La sección 3 recorre el PDF página por página con propuestas de "Dice / Debe decir". La sección 4 cubre la redacción y la tipografía, y la sección 5 da indicaciones para los capítulos 5 y 6, hoy vacíos.
 > **Referencia de páginas:** numeración impresa del PDF (58 páginas).
 > **Validación (7 de noviembre de 2026):** alineado con las decisiones *[val.]* del plan. Quedan fuera del marco el reporte de robo, los conductores secundarios y la importación/exportación (son funciones del producto). Se descartan el anclaje externo de la cadena y el bloqueo temporal de cuentas. Se revoca `UPDATE` sobre las bitácoras al rol de la app. La IP se guarda solo como referencia HMAC. Las herramientas de DevSecOps son Semgrep, `pnpm audit` y gitleaks.
+> **Actualización (15 de noviembre de 2026):** la caseta muestra la **patente completa** (dato operativo con que el guardia coteja el vehículo físico). Cambian el ajuste B, RT-03, RQ-03, §1.2.2, §2.2.2, el Código 5, la Tabla 12 y las limitaciones del capítulo 5. Las notificaciones y la bitácora siguen con la patente enmascarada.
+> **Actualización (14 de noviembre de 2026):** revisado contra el código tras integrar `main` en `feat/seguridad` (cuenta personal, solicitudes de ingreso, invitaciones, acceso con credencial opcional y aprobación de vehículos). Esas funciones son del producto y no se documentan como propuestas, pero cambian la arquitectura, los envoltorios de autorización, los endpoints con desafío y las tablas de endpoints. Se corrigieron también los formatos de respuesta de la Tabla 12 y los nombres de funciones de los códigos propuestos.
 
 ---
 
@@ -11,11 +13,11 @@
 
 | # | Tema | Lo que dice el PDF | Lo que debe decir | Motivo |
 |---|------|--------------------|-------------------|--------|
-| A | Rate limiting y CAPTCHA (RT-07) | Limitación **exclusivamente por sesión**, CAPTCHA matemático al 2° fallo en **todos** los endpoints (incluido el del guardia) y resolución de sesión desde la cabecera `x-session-id` | Modelo **por capas sin usar la IP**: (1) sesión emitida y firmada por el servidor, (2) contador por cuenta, (3) umbral global adaptativo y (4) cuota por sesión. Ninguna capa bloquea la cuenta: ante fallos se exige el desafío, como ya propone el PDF. **Cloudflare Turnstile** solo en login, registro, alta de organización y recuperación de contraseña. El guardia no recibe CAPTCHA. | El diseño original se elude descartando la cookie o cambiando `x-session-id`. El CAPTCHA aritmético lo resuelve cualquier bot. Un CAPTCHA en caseta tras dos QR vencidos rompe RNF-01. |
-| B | Minimización en caseta (RT-03) | Contradice: "nombre y apellido" (RT-03, RQ-03) y a la vez "0 % de nombres" (3.4.1, 3.3) | Veredicto (con motivo si se deniega) + **nombre de pila e inicial del apellido** (`Juan P.`) + **patente enmascarada** (`BB**12`) + marca, modelo y color del vehículo y bloque asignado, que no identifican a la persona y permiten cotejar el vehículo físico. Sin RUT, correo, credencial, rol ni infracciones. | Coherencia interna y lo implementado. |
+| A | Rate limiting y CAPTCHA (RT-07) | Limitación **exclusivamente por sesión**, CAPTCHA matemático al 2° fallo en **todos** los endpoints (incluido el del guardia) y resolución de sesión desde la cabecera `x-session-id` | Modelo **por capas sin usar la IP**: (1) sesión emitida y firmada por el servidor, (2) contador por cuenta, (3) umbral global adaptativo y (4) cuota por sesión. Ninguna capa bloquea la cuenta: ante fallos se exige el desafío, como ya propone el PDF. **Cloudflare Turnstile** solo en los endpoints públicos interactivos: login, registro en una organización, alta de cuenta personal, alta de organización, y solicitud y restablecimiento de contraseña. El guardia no recibe CAPTCHA. | El diseño original se elude descartando la cookie o cambiando `x-session-id`. El CAPTCHA aritmético lo resuelve cualquier bot. Un CAPTCHA en caseta tras dos QR vencidos rompe RNF-01. |
+| B | Minimización en caseta (RT-03) | Contradice: "nombre y apellido" (RT-03, RQ-03) y a la vez "0 % de nombres" (3.4.1, 3.3) | Veredicto (con motivo si se deniega) + **nombre de pila e inicial del apellido** (`Juan P.`) + **patente completa**, que es un dato operativo y ya es visible en el propio vehículo + marca, modelo y color del vehículo y bloque asignado, que no identifican a la persona. Con ellos, el guardia coteja el vehículo físico. Sin RUT, correo, credencial, rol ni infracciones. | Coherencia interna y lo implementado. |
 | C | Seudonimización (RT-04) | El enmascaramiento de `masking.ts` se presenta como "seudonimización" | Distinguir tres técnicas: **seudonimización** (UUID v4, índice ciego, refs HMAC en bitácoras), **cifrado** (AES-256-GCM con AAD) y **minimización/enmascaramiento** (vistas). | Según la Ley 21.719 (y el RGPD art. 4.5), seudonimizar exige poder reidentificar solo con información separada. Enmascarar en pantalla es minimización. |
 | D | "Sal" del índice ciego | "sal secreta institucional fija" | "clave secreta del índice ciego (*pepper*), con **ámbito por organización** para patentes" | Una sal es pública y por registro. Aquí es una clave secreta global. El ámbito por organización impide correlacionar una misma patente entre organizaciones. |
-| E | Arquitectura | Institución única; roles USER, GUARD, ADMIN, `SISTEMA_LPR`; NextAuth.js; despliegue en contenedores Docker | Plataforma **multi-organización** (organizaciones, planes, `SUPER_ADMIN`); sesiones con **`jose`** (JWT HS256 propio, sin NextAuth); despliegue en **Vercel + Neon**; Docker (`postgres:16-alpine`) **solo para el laboratorio**; LPR autenticado con **credencial de dispositivo** (`LprDevice`), no con un rol de usuario | Así es el sistema real. |
+| E | Arquitectura | Institución única; roles USER, GUARD, ADMIN, `SISTEMA_LPR`; NextAuth.js; despliegue en contenedores Docker | Plataforma **multi-organización** (organizaciones, planes, `SUPER_ADMIN`). Cada persona tiene **una cuenta única** y se une a organizaciones por solicitud aprobada por el ADMIN, por invitación o por ingreso abierto, según la política de la organización; una membresía pendiente o rechazada no da acceso; sesiones con **`jose`** (JWT HS256 propio, sin NextAuth); despliegue en **Vercel + Neon**; Docker (`postgres:16-alpine`) **solo para el laboratorio**; LPR autenticado con **credencial de dispositivo** (`LprDevice`), no con un rol de usuario | Así es el sistema real. |
 | F | Endpoints (Tabla 12) | `/api/auth/captcha`, `/api/auth/qr/generate`, `/api/access/verify-qr`, `/api/access/verify-lpr`, `/api/admin/audit/verify`, `/api/admin/pruning` | `/api/qr`, `POST /api/access`, `GET /api/access/lookup`, `POST /api/access/lpr`, `/api/access/lpr/heartbeat`, `/api/lpr-devices`, `/api/lpr-devices/[id]`, `/api/lpr-devices/status`, `/api/platform/audit/verify`, `/api/platform/security-events`, `/api/platform/retention`, `/api/cron/pruning` (sin endpoint de CAPTCHA propio) | Se reusan las rutas existentes. La cadena y la depuración son **globales** y corresponden a `SUPER_ADMIN` y al cron, no al ADMIN de una organización. |
 | G | Bitácora inmutable (RT-06) | Encadenamiento + triggers sobre "tablas de auditoría de tránsito y fiscalización" | Cadena global `SecurityAuditLog` (sin FK, append-only) que sella **digests** de las filas de `AccessLog`, `Infraction` y `AuditLog`. Triggers: `AccessLog` y `AuditLog` sin UPDATE y con DELETE solo pasada la retención; `Infraction` con columnas probatorias inmutables y DELETE solo si está cerrada y pasó la retención. El rol de la app no tiene UPDATE sobre `AccessLog` ni `AuditLog`, ni UPDATE/DELETE/TRUNCATE sobre la cadena. **Borrado lógico** de vehículos y bloques. | Sin borrado lógico, eliminar un vehículo borraba en cascada su historial. Retención (borrar a 3 años) e inmutabilidad deben convivir, por eso el rol no puede limitarse literalmente a INSERT/SELECT. El encadenamiento no detecta el truncamiento de la cola: se declara como limitación (§5.4). |
 | H | TLS | "TLS 1.3 estricto", "HTTPS / TLS 1.3 / gRPC" | "TLS ≥ 1.2 con 1.3 preferente, suites modernas con PFS". Eliminar gRPC. | Vercel no permite deshabilitar TLS 1.2, y el sistema no usa gRPC. |
@@ -60,7 +62,7 @@
   *Debe decir:* «**Control de acceso y sesiones (`jose`)**: emisión y verificación de tokens de sesión JWT (HS256) transportados en una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. En cada petición, el servidor revalida la membresía y el rol del usuario contra la base de datos.»
 - *Dice:* «GitHub Actions: Orquestación del pipeline de integración y despliegue continuo (CI/CD) para la verificación de compilación y despliegue a producción.»
   *Debe decir:* «GitHub Actions: pipeline de integración continua (tipado, lint, pruebas, compilación y compuertas de seguridad). El despliegue lo ejecuta la integración Git de Vercel solo sobre commits que superan dichas compuertas.»
-- **Agregar** una viñeta: «**Arquitectura multi-organización**: la plataforma atiende a varias organizaciones (por ejemplo, distintas sedes) con aislamiento lógico de datos por `organizationId`, planes que habilitan funciones (QR, infracciones, reportes, LPR) y un nivel de administración de plataforma (`SUPER_ADMIN`).»
+- **Agregar** una viñeta: «**Arquitectura multi-organización**: la plataforma atiende a varias organizaciones (por ejemplo, distintas sedes) con aislamiento lógico de datos por `organizationId`, planes que habilitan funciones (QR, infracciones, reportes, acceso con credencial y LPR) y un nivel de administración de plataforma (`SUPER_ADMIN`). Cada persona usa una sola cuenta para todas las organizaciones a las que pertenece; el ingreso a cada una lo aprueba su administración o se hace por invitación.»
 - **Agregar** «Cloudflare Turnstile» como servicio externo de desafío anti-automatización.
 - **Figura 1**: incluir Vercel, Neon, Cloudflare Turnstile, Resend (correo transaccional) y los nodos LPR autenticados por clave de dispositivo.
 
@@ -81,9 +83,9 @@
 | Superficie de ataque | Sin limitación de tasa; solo bloqueo por cuenta tras 5 intentos de login. |
 | Ciclo de vida | Retención indefinida. |
 
-**p. 9, §1.2.1, viñeta RBAC.** *Dice:* «…para los tres perfiles operativos…». *Debe decir:* «…para los cuatro roles del sistema (USER, GUARD, ADMIN y SUPER_ADMIN), evaluados **en cada Route Handler del servidor** (envoltorios `withTenant`/`withPlatform`), con aislamiento por organización para prevenir accesos entre organizaciones (BOLA horizontal).»
+**p. 9, §1.2.1, viñeta RBAC.** *Dice:* «…para los tres perfiles operativos…». *Debe decir:* «…para los cuatro roles del sistema (USER, GUARD, ADMIN y SUPER_ADMIN), evaluados **en cada Route Handler del servidor** (envoltorios `withTenant`/`withPlatform`, y `withAccount` para las acciones de la cuenta personal sin organización), con aislamiento por organización para prevenir accesos entre organizaciones (BOLA horizontal).»
 
-**p. 10, §1.2.2, viñeta 1.** *Dice:* «…indicador de validación operacionalmente suficiente (nombre y apellido, autorización binaria…)». *Debe decir:* «…(nombre de pila e inicial del apellido, patente enmascarada y autorización binaria: ingreso autorizado / denegado).»
+**p. 10, §1.2.2, viñeta 1.** *Dice:* «…indicador de validación operacionalmente suficiente (nombre y apellido, autorización binaria…)». *Debe decir:* «…(nombre de pila e inicial del apellido, patente del vehículo y autorización binaria: ingreso autorizado / denegado).»
 
 **p. 10, §1.2.2, viñeta 2.** *Debe decir:* «Sustitución de claves naturales por identificadores opacos (UUID v4) y cifrado autenticado de **patentes y RUT** en reposo (AES-256-GCM con datos asociados que ligan cada texto cifrado a su registro), junto a un índice ciego determinista HMAC-SHA256 con **clave secreta** (con ámbito por organización en el caso de las patentes), que permite búsquedas **exactas**…»
 
@@ -105,11 +107,11 @@
 
 **p. 16, §2.2.1, NIST CSF 2.0.** Agregar la función **Gobernar** (GV), que la Tabla 7 sí menciona: «…Gobernar para la definición de roles, responsabilidades y políticas de retención…». Opcionalmente, mencionar **Responder** (notificación de brechas a la Agencia) y **Recuperar** (respaldo de Neon y recuperación de claves).
 
-**p. 16, §2.2.2, Minimización.** *Dice:* «…mostrar únicamente un indicador binario de decisión (autorizado / denegado) y el nombre operativo del conductor.» *Debe decir:* «…un indicador binario de decisión, el nombre operativo del conductor (nombre de pila e inicial del apellido) y la patente enmascarada.»
+**p. 16, §2.2.2, Minimización.** *Dice:* «…mostrar únicamente un indicador binario de decisión (autorizado / denegado) y el nombre operativo del conductor.» *Debe decir:* «…un indicador binario de decisión, el nombre operativo del conductor (nombre de pila e inicial del apellido) y la patente del vehículo, que el guardia coteja con la patente física.»
 
 **p. 16, §2.2.2, Seudonimización.** Agregar al final: «No debe confundirse con el **enmascaramiento** en pantalla (por ejemplo, `12.***.***-9`), que es una medida de minimización: el dato completo sigue existiendo y el enmascaramiento solo reduce lo que se expone en una vista.»
 
-**p. 17, §2.2.3, viñeta HMAC.** *Dice:* «…con una clave secreta compartida…». Agregar: «En S.I.G.T.E. se usan **claves independientes** por propósito (sesión, QR, índice ciego y auditoría), de modo que comprometer una no compromete las demás.»
+**p. 17, §2.2.3, viñeta HMAC.** *Dice:* «…con una clave secreta compartida…». Agregar: «En S.I.G.T.E. se usan **claves independientes** por propósito (sesión, QR, cifrado, índice ciego, auditoría y cookie anónima del limitador), de modo que comprometer una no compromete las demás.»
 
 **p. 17, §2.2.3, viñeta TLS/AES.** Ver ajuste transversal de TLS. Agregar: «…con datos autenticados asociados (AAD) que vinculan cada texto cifrado a su registro y campo.»
 
@@ -117,9 +119,9 @@
 
 **p. 17–18, §2.2.4, Ley 21.719.** Agregar que la ley entra en vigencia el **1 de diciembre de 2026**, por lo que el marco se diseña para cumplirla desde su entrada en vigor. Opcionalmente, citar la **Ley N° 21.663** (Ley Marco de Ciberseguridad) como contexto de gestión de incidentes, sin afirmar que la universidad sea un operador de importancia vital salvo que exista calificación formal.
 
-**p. 18, §2.2.5, viñeta "Gestión de Sesiones e Identidades (NextAuth.js)".** *Debe decir:* «**Gestión de sesiones (`jose`)**: tokens JWT HS256 con emisor, audiencia, expiración y un identificador de sesión (`sid`), transportados en una cookie con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite=Lax`. El servidor no confía en los *claims* de rol: en cada petición revalida la membresía activa y el rol contra la base de datos, lo que neutraliza tokens con privilegios obsoletos.»
+**p. 18, §2.2.5, viñeta "Gestión de Sesiones e Identidades (NextAuth.js)".** *Debe decir:* «**Gestión de sesiones (`jose`)**: tokens JWT HS256 con emisor, audiencia, expiración y un identificador de sesión (`sid`), transportados en una cookie con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite=Lax`. La sesión dura **12 h** para los roles operativos (GUARD, ADMIN y SUPER_ADMIN) y **7 días** para USER. El servidor no confía en los *claims* de rol: en cada petición revalida la membresía activa y el rol contra la base de datos, lo que neutraliza tokens con privilegios obsoletos.»
 
-**p. 18, §2.3.1, viñeta JWT.** Agregar: «La verificación restringe el algoritmo aceptado a HS256 (rechazando `alg: none`) y valida `typ`, `iss` y `aud`, para que un token de sesión no pueda presentarse como QR ni al revés.»
+**p. 18, §2.3.1, viñeta JWT.** Agregar: «La verificación restringe el algoritmo aceptado a HS256 (rechazando `alg: none`) y valida `iss` y `aud` (y, en el QR, también `typ`), para que un token de sesión no pueda presentarse como QR ni al revés.»
 
 **p. 18, §2.3.1, viñeta Nonces.** *Dice:* «…cuya recepción en el punto de acceso detona un registro atómico…». Precisar: «…cuyo **registro del acceso** inserta atómicamente el `jti` en la tabla `UsedNonce` **dentro de la misma transacción** que crea la bitácora de acceso. La consulta previa del guardia solo verifica, sin consumir.»
 
@@ -131,7 +133,7 @@
 
 **p. 20, §2.3.5, viñeta 2.** Reemplazar completa por:
 
-> «**Limitación de tasa por capas sin dependencia de la IP y desafío interactivo (Turnstile)**: la red universitaria comparte direcciones IP públicas (NAT/proxy), por lo que la IP no se usa como criterio de limitación. El control combina: (1) **sesión**, con un identificador emitido y firmado por el servidor (nunca aportado por el cliente), que tras 2 fallos consecutivos exige un desafío interactivo; (2) **cuenta**, cuyo contador de fallos por identidad exige el desafío desde cualquier sesión a partir del 2° fallo, lo que impide eludir el control abriendo sesiones nuevas, sin bloquear la cuenta (un bloqueo permitiría a un tercero dejar fuera a un usuario legítimo); (3) **umbral global adaptativo**, que activa el desafío para todos los intentos de autenticación cuando los fallos de la plataforma superan un umbral por minuto (relleno de credenciales distribuido); y (4) **cuotas por sesión** por tipo de endpoint. El desafío se aplica solo a endpoints públicos interactivos (inicio de sesión, registro y recuperación de contraseña). Las operaciones del guardia en caseta no lo exigen para no comprometer el umbral de 2 s (RNF-01): sus fallos se registran como eventos de seguridad y consumen cuota.»
+> «**Limitación de tasa por capas sin dependencia de la IP y desafío interactivo (Turnstile)**: la red universitaria comparte direcciones IP públicas (NAT/proxy), por lo que la IP no se usa como criterio de limitación. El control combina: (1) **sesión**, con un identificador emitido y firmado por el servidor (nunca aportado por el cliente), que tras 2 fallos consecutivos exige un desafío interactivo; (2) **cuenta**, cuyo contador de fallos por identidad exige el desafío desde cualquier sesión a partir del 2° fallo, lo que impide eludir el control abriendo sesiones nuevas, sin bloquear la cuenta (un bloqueo permitiría a un tercero dejar fuera a un usuario legítimo); (3) **umbral global adaptativo**, que activa el desafío para todos los intentos de autenticación cuando los fallos de la plataforma superan un umbral por minuto (relleno de credenciales distribuido); y (4) **cuotas por sesión** por tipo de endpoint. El desafío se aplica solo a endpoints públicos interactivos (inicio de sesión, registro, alta de cuenta u organización, y recuperación y restablecimiento de contraseña). Las operaciones del guardia en caseta no lo exigen para no comprometer el umbral de 2 s (RNF-01): sus fallos se registran como eventos de seguridad y consumen cuota.»
 
 **p. 20, §2.3.6, SAST.** Agregar: «El chequeo de tipos (TypeScript) y el *linting* son controles de calidad, no SAST. El análisis estático de seguridad se realiza con reglas específicas (Semgrep, conjuntos OWASP Top 10 y TypeScript).»
 
@@ -153,11 +155,11 @@
 | ID | Columna | Ajuste |
 |----|---------|--------|
 | RT-01 | Control | «JWT HS256 (HMAC-SHA256) con `exp` ≤ 5 min, `jti` UUID v4 consumido en `UsedNonce` (`@unique`) **en la misma transacción** que registra el acceso; el registro por QR exige el token y no acepta el identificador del vehículo.» |
-| RT-01 | Verificación | «…el sistema debe retornar HTTP **409** ante reutilización y **422** ante firma inválida, token vencido, `alg` no permitido o audiencia distinta; con 20 envíos concurrentes del mismo token, exactamente 1 debe ser aceptado.» |
-| RT-02 | Control | «Matriz RBAC aplicada en cada Route Handler (`withTenant`/`withPlatform`) con revalidación de la membresía en base de datos; `proxy.ts` protege solo la navegación de páginas y no se considera frontera de autorización (vulnerabilidad CVE-2025-29927 de *bypass* de middleware en Next.js).» |
-| RT-03 | Control | «…tupla de veredicto (`veredicto`, `autorizado`, `motivo` si se deniega, `nombreApellido` = nombre e inicial, `patenteEnmascarada`, `vehiculo` = marca, modelo y color, `bloque` y `vehicleRef` opaco).» |
+| RT-01 | Verificación | «…el sistema debe retornar HTTP **409** ante reutilización y **422** ante firma inválida, token vencido, `alg` no permitido o audiencia distinta; con 20 envíos concurrentes del mismo token, exactamente 1 debe ser aceptado. Cada reutilización genera un evento `QR_REPLAY` de severidad alta y, al llegar a 5 en 5 minutos desde una misma cuenta de guardia, se avisa a los ADMIN de la organización.» |
+| RT-02 | Control | «Matriz RBAC aplicada en cada Route Handler (`withTenant`, `withPlatform`, `withAccount` para la cuenta sin organización y `withLprDevice` para los nodos LPR) con revalidación de la membresía en base de datos; `proxy.ts` protege solo la navegación de páginas y no se considera frontera de autorización (vulnerabilidad CVE-2025-29927 de *bypass* de middleware en Next.js).» |
+| RT-03 | Control | «…tupla de veredicto (`veredicto`, `autorizado`, `motivo` si se deniega, `nombreApellido` = nombre e inicial, `patente`, `vehiculo` = marca, modelo y color, `bloque` y `vehicleRef` opaco).» |
 | RT-04 | Control | Cifrado de **patente y RUT** con AAD por registro; índice ciego con clave secreta y ámbito por organización (patentes); UUID v4 en **todas** las tablas. Declarar el efecto: la búsqueda por patente y RUT es solo exacta. |
-| RT-05 | Control | Enumerar la política: accesos e infracciones cerradas a 3 años; eventos de seguridad y notificaciones a 1 año; nonces y contadores al vencer. Ejecución diaria con Vercel Cron. La cadena de auditoría no se depura porque no contiene datos personales directos. |
+| RT-05 | Control | Enumerar la política: accesos e infracciones cerradas a 3 años; eventos de seguridad y notificaciones a 1 año; nonces y contadores al vencer; tokens de restablecimiento de contraseña vencidos o usados. Ejecución diaria con Vercel Cron. La cadena de auditoría no se depura porque no contiene datos personales directos. |
 | RT-06 | Control | Agregar: digests de filas de negocio sellados en la cadena y borrado lógico de vehículos y bloques. *Dice:* «restricción estricta a operaciones INSERT/SELECT». *Debe decir:* «el rol de la aplicación solo tiene INSERT/SELECT sobre la cadena; sobre las bitácoras de acceso y administración no tiene UPDATE, y su DELETE está limitado por trigger a los registros que superaron la retención; sobre las infracciones solo puede actualizar el estado de resolución. Las migraciones usan otra credencial (propietario).» |
 | RT-06 | Verificación | Corregir «mediante superusuario de base de datos» por: «desactivando los triggers con la credencial de propietario y modificando o eliminando una tupla; el verificador debe reportar la secuencia exacta de ruptura o la fila faltante. Una fila eliminada solo se acepta si su fecha probatoria, sellada en la cadena, es anterior al corte de una depuración registrada.» |
 | RT-07 | Control y verificación | Reescribir según el cambio de fondo A. Verificación: «2 fallos en la sesión A exigen el desafío en A sin afectar a la sesión B; 2 fallos sobre una misma cuenta desde sesiones distintas exigen el desafío para esa cuenta; superar el umbral global lo activa para todos; ninguna regla usa la IP ni bloquea la cuenta.» |
@@ -171,7 +173,7 @@
 | ID | Ajuste |
 |----|--------|
 | RQ-01 | Precisar que la latencia se mide en servidor con la cabecera `Server-Timing` e incluye el candado de la cadena de auditoría. |
-| RQ-03 | *Dice:* «0 % de exposición de atributos civiles sensibles (RUT, nombres completos, roles académicos o infracciones previas). Solo se transmite: veredicto: boolean y nombre con apellido.» *Debe decir:* «0 % de exposición de RUT, correo, credencial, rol, carrera o infracciones. Solo se transmite: veredicto, nombre de pila con inicial del apellido, patente enmascarada y referencia opaca.» Método: agregar «prueba automática de lista permitida de campos». |
+| RQ-03 | *Dice:* «0 % de exposición de atributos civiles sensibles (RUT, nombres completos, roles académicos o infracciones previas). Solo se transmite: veredicto: boolean y nombre con apellido.» *Debe decir:* «0 % de exposición de RUT, correo, credencial, rol, carrera o infracciones. Solo se transmite: veredicto, nombre de pila con inicial del apellido, patente, descripción del vehículo y referencia opaca.» Método: agregar «prueba automática de lista permitida de campos». |
 | RQ-04 | Precisar el alcance: «100 % de detección de alteraciones, inserciones y eliminaciones **intermedias**». El truncamiento de los últimos eslabones no se detecta sin anclaje externo: se declara en §5.4. |
 | RQ-05 | Mantener; actualizar los códigos HTTP (409/422). |
 | RQ-06 | Método: «suite de integración que enumera todos los endpoints y los invoca con cada rol y con sesiones de otra organización». |
@@ -207,7 +209,7 @@ En la fila "Mecanismo de almacenamiento de estado para nonces", la frase «la so
 
 ### Capítulo 4 — Diseño e implementación
 
-**p. 40, §4.1.1, Capa de servicios, viñeta 1.** *Dice:* «Utiliza funciones de orden superior (higher-order functions, como withAuth)…». *Debe decir:* «…(`withTenant`, `withPlatform` y `withLprDevice`)…». Reemplazar el resto de la viñeta por la descripción de capas del cambio A y la nota de que `proxy.ts` emite la cookie de sesión anónima, la CSP con nonce y protege la navegación, pero **no** es la frontera de autorización.
+**p. 40, §4.1.1, Capa de servicios, viñeta 1.** *Dice:* «Utiliza funciones de orden superior (higher-order functions, como withAuth)…». *Debe decir:* «…(`withTenant`, `withPlatform`, `withAccount` y `withLprDevice`)…». Reemplazar el resto de la viñeta por la descripción de capas del cambio A y la nota de que `proxy.ts` emite la cookie de sesión anónima, la CSP con nonce y protege la navegación, pero **no** es la frontera de autorización.
 
 **p. 40, §4.1.1, viñeta 2.** *Dice:* «Implementación nativa basada en el estándar JWT mediante la librería jose… y delegación hacia el middleware de desafío CAPTCHA por sesión…». *Debe decir:* «…con verificación de Cloudflare Turnstile en servidor cuando alguna capa lo exige.»
 
@@ -223,7 +225,7 @@ En la fila "Mecanismo de almacenamiento de estado para nonces", la frase «la so
 |---------|----------------|
 | Anti-replay (RT-01) | `src/lib/qr.ts`, `UsedNonce`, `src/app/api/access/route.ts` |
 | RBAC / anti-BOLA (RT-02) | `src/lib/api.ts` (`withTenant`, `withPlatform`), `src/proxy.ts` (solo páginas). Roles: USER, GUARD, ADMIN, SUPER_ADMIN + credencial `LprDevice` |
-| Minimización (RT-03) | `src/lib/pii.ts` (`toGuardVerdict`), `src/lib/masking.ts`, `GET /api/access/lookup`. Tupla: `veredicto`, `autorizado`, `motivo`, `nombreApellido`, `patenteEnmascarada`, `vehiculo`, `bloque`, `vehicleRef` |
+| Minimización (RT-03) | `src/lib/pii.ts` (`toGuardVerdict`), `src/lib/masking.ts`, `GET /api/access/lookup`. Tupla: `veredicto`, `autorizado`, `motivo`, `nombreApellido`, `patente`, `vehiculo`, `bloque`, `vehicleRef` |
 | Seudonimización y cifrado (RT-04) | `src/lib/crypto.ts`, `src/lib/pii.ts`, `prisma/schema.prisma` |
 | Depuración (RT-05) | `src/lib/retention.ts`, `/api/cron/pruning`, `/api/platform/retention`, `vercel.json` |
 | Cadena inmutable (RT-06) | `src/lib/audit-chain.ts`, modelo `SecurityAuditLog`, triggers SQL, `prisma/sql/roles.sql`, `/api/platform/audit/verify` |
@@ -250,24 +252,25 @@ En la fila RT-06, corregir la fórmula (ver sección 4) y cambiar «Triggers de 
 | Endpoint | Método | Rol / credencial | Controles | Respuesta minimizada |
 |----------|--------|------------------|-----------|----------------------|
 | `/api/auth/login` | POST | Público | Capas de RT-07, Turnstile cuando corresponde, bcrypt (coste 10) | `{ id, email, name, role, organizationId, home }` o 403 `CAPTCHA_REQUIRED` |
-| `/api/auth/register`, `/signup`, `/forgot-password`, `/reset-password` | POST | Público | Capas de RT-07 y Turnstile | — |
-| `/api/qr` | GET | USER (dueño), GUARD, ADMIN | Cuota de 10/min por sesión, propiedad del vehículo, plan con QR | `{ dataUrl, expiresAt, vehicle: { id, plateMasked } }` |
-| `/api/access/lookup` | GET | GUARD, ADMIN | Cuota de 60/min, verificación del QR sin consumo, índice ciego, poda por rol | GUARD: `{ veredicto, autorizado, motivo?, nombreApellido, patenteEnmascarada, vehiculo, bloque, vehicleRef }` |
-| `/api/access` | POST | GUARD, ADMIN | Consumo atómico de `jti`, reglas de bloque y evento, transacción con la cadena | `{ veredicto, autorizado, patenteEnmascarada }` / 409 `QR_REPLAY` / 422 |
-| `/api/access/lpr` | POST | Clave `LprDevice` | Hash + tiempo constante, cuota por dispositivo, confianza ≥ 0,85, idempotencia por `captureId`, cadena | `{ veredicto, autorizado, patenteEnmascarada, gateId, motivo? }` |
+| `/api/auth/register`, `/account`, `/signup`, `/forgot-password`, `/reset-password` | POST | Público | Capas de RT-07 y Turnstile | — |
+| `/api/account/memberships`, `/api/account/invitations` | POST | Cuenta personal (`withAccount`) | Cuota `AUTH` por sesión; la invitación es de un solo uso (hash del token) y exige el mismo correo; el RUT se compara por índice ciego | `{ organizationId, pending?, home }` |
+| `/api/qr` | GET | USER (dueño), GUARD, ADMIN | Cuota de 10/min por sesión, propiedad del vehículo, plan con QR | `{ token, dataUrl, expiresAt, vehicle: { id, plate } }` |
+| `/api/access/lookup` | GET | GUARD, ADMIN | Cuota de 60/min, verificación del QR sin consumo, índice ciego, poda por rol | GUARD: `{ veredicto, autorizado, motivo?, nombreApellido, patente, vehiculo, bloque, vehicleRef }` |
+| `/api/access` | POST | GUARD, ADMIN | Cuota de 60/min por sesión, consumo atómico de `jti`, reglas de bloque y evento, transacción con la cadena | 201 `{ log, authorized, warning? }` / 409 `QR_REPLAY` / 422 |
+| `/api/access/lpr` | POST | Clave `LprDevice` | Hash + tiempo constante, cuota por dispositivo, confianza ≥ 0,85, idempotencia por `captureId`, cadena | `{ veredicto, autorizado, patente, gateId, motivo? }` |
 | `/api/access/lpr/heartbeat` | POST | Clave `LprDevice` | Ídem | `{ ok: true }` |
 | `/api/lpr-devices` | GET/POST | ADMIN (plan LPR) | Clave mostrada una sola vez, auditoría | `{ device, apiKey }` (solo al crear) |
 | `/api/lpr-devices/[id]` | PATCH | ADMIN (plan LPR) | `rotate` / `revoke`, auditoría y eslabón en la cadena | Dispositivo actualizado; la clave nueva solo al rotar |
 | `/api/lpr-devices/status` | GET | GUARD, ADMIN | Estado por *heartbeat* (fuera de línea si el último latido tiene más de 5 s) | Estado en línea / fuera de línea de cada dispositivo de la organización |
-| `/api/platform/audit/verify` | POST / GET | SUPER_ADMIN | `POST`: recorre la cadena y los digests de filas y sella el resultado (`CHAIN_VERIFIED`). `GET`: devuelve el último resultado, sin efectos | `{ valid, count, headSequence, headHash, brokenAt?, reason? }` |
+| `/api/platform/audit/verify` | POST / GET | SUPER_ADMIN | `POST`: recorre la cadena y los digests de filas y sella el resultado (`CHAIN_VERIFIED`). `GET`: devuelve el último resultado, sin efectos | `POST`: `{ status, chain, rows: { valid, checked, mismatches, missing } }`. `GET`: `{ status }` |
 | `/api/platform/security-events` | GET | SUPER_ADMIN | Filtros por tipo y organización, sin datos personales | Lista de `SecurityEvent` |
 | `/api/platform/retention` | POST | SUPER_ADMIN | `dryRun`, eslabón `DATA_PRUNING` con el corte | `{ dryRun, cutoff, purged: { … } }` |
 | `/api/cron/pruning` | GET | `CRON_SECRET` (Vercel Cron) | Comparación en tiempo constante | — |
 
 **p. 48–49, §4.2.2.**
 
-- «…fallos en las 84 pruebas unitarias de seguridad…»: reemplazar por el número real al cerrar la implementación. Hoy `main` tiene 292 pruebas en 43 archivos, sin pruebas de los nuevos controles.
-- Ramas: *Dice:* «Cada control técnico se codificó en ramas dedicadas (por ejemplo: feature/session-rate-limit…)». *Debe decir:* «Los controles se desarrollaron en la rama `feat/seguridad`, con un commit por fase del plan (`feat(sec-0)` … `feat(sec-<n>)`), y se integran a `main` mediante un Pull Request sujeto a las compuertas obligatorias.»
+- «…fallos en las 84 pruebas unitarias de seguridad…»: reemplazar por el número real al cerrar la implementación. Al 14 de noviembre de 2026, `feat/seguridad` tiene 595 pruebas unitarias en 63 archivos (incluidos los 140 casos de la matriz RBAC) y 20 pruebas de integración en 5 archivos sobre PostgreSQL real.
+- Ramas: *Dice:* «Cada control técnico se codificó en ramas dedicadas (por ejemplo: feature/session-rate-limit…)». *Debe decir:* «Los controles se desarrollaron en la rama `feat/seguridad`, con un commit por fase del plan (`feat(sec-0)` … `feat(sec-13)`), incorporando los cambios de `main` mediante *merge*, y se integran a `main` mediante un Pull Request sujeto a las compuertas obligatorias.»
 - «Squash and Merge»: *Debe decir:* «Se fusiona con *merge commit* para conservar en el historial un commit trazable por cada control.»
 
 **p. 49, §4.2.3, Código 1.** Reemplazar el ejemplo. El actual muestra claves legibles y de baja entropía (`usm_sigte_salt_blind_index_2026_fixed`, `sigte_audit_tamper_proof_hmac_k_audit_segregated_key_2026`), `NEXTAUTH_SECRET` (no se usa) y `sslmode=prefer` (permite conexiones sin TLS):
@@ -301,30 +304,30 @@ El párrafo siguiente debe decir: «Al arrancar el servidor, `src/instrumentatio
 **p. 49–51, Códigos 2 y 3.** Reemplazar. El código actual acepta `x-session-id` del cliente (cuota falsificable) y usa un balde común `"anon_fallback_session"` para todos los anónimos (dos fallos de cualquier visitante activarían el desafío para todos los demás). Además, la respuesta 403 devuelve el `sessionId`. Fragmento propuesto:
 
 ```ts
-// src/lib/rate-limit.ts (fragmento)
-export function sessionKey(req: NextRequest, session: SessionPayload | null): string | null {
+// src/lib/session-id.ts: la referencia de sesión nunca la aporta el cliente
+export function sessionRefFrom(req: NextRequest, session: SessionPayload | null): string | null {
   if (session?.sid) return pseudonymRef("session", `sid:${session.sid}`);
-  const anon = verifySignedCookie(req.cookies.get("__Host-sigte_anon")?.value);
+  const anon = verifyAnonCookie(req.cookies.get("__Host-sigte_anon")?.value);
   return anon ? pseudonymRef("session", `anon:${anon}`) : null; // null ⇒ desafío obligatorio
 }
 
-export async function authGate(sessionRef: string | null, accountRef: string) {
-  if (!sessionRef) return { captchaRequired: true };
-  const [sess, acct, global] = await Promise.all([
-    failures(`fail:sess:${sessionRef}`), failures(`fail:acct:${accountRef}`), globalFailuresLastMinute(),
-  ]);
-  return { captchaRequired: sess >= 2 || acct >= 2 || global >= GLOBAL_CAPTCHA_THRESHOLD };
+// src/lib/rate-limit.ts: tres capas, ninguna usa la IP ni bloquea la cuenta
+export function captchaRequired(sessionRef: string | null, state: FailureState): boolean {
+  if (!sessionRef) return true;
+  return state.session >= CAPTCHA_AFTER || state.account >= CAPTCHA_AFTER
+    || state.globalCaptchaOn || state.global >= GLOBAL_CAPTCHA_THRESHOLD;
 }
 ```
 
-Y en el endpoint:
+Y en el endpoint (la compuerta común es `authGate` de `src/lib/auth-gate.ts`):
 
 ```ts
-if ((await authGate(sessionRef, accountRef)).captchaRequired) {
-  const ok = body.turnstileToken && (await verifyTurnstile(body.turnstileToken, "login"));
-  if (!ok) return NextResponse.json(
-    { error: "Verificación requerida", code: "CAPTCHA_REQUIRED", captchaRequired: true },
-    { status: 403, headers: { "X-Captcha-Required": "true" } });
+const gate = await authGate(req, { action: "login", account: email, turnstileToken });
+if (!gate.ok) return gate.response; // 429 RATE_LIMITED o 403 CAPTCHA_REQUIRED (X-Captcha-Required: true)
+// …tras verificar la contraseña:
+if (!ok) {
+  const failure = await authFailure(req, gate.refs, { reason: "BAD_PASSWORD" });
+  return jsonError(401, "Credenciales inválidas", { captchaRequired: failure.captchaRequired });
 }
 ```
 
@@ -346,7 +349,7 @@ export function blindIndex(kind: "plate" | "rut", value: string, scope = ""): st
 
 El párrafo siguiente: «…consultas por coincidencia exacta (`WHERE "plateIndex" = $1`) sobre un índice B-tree único…». Eliminar «en menos de 5 ms»; ese dato va en el capítulo 5.
 
-**p. 52–53, Código 5 y su título.** Renombrar «Seudonimización de identidades civiles» a «**Minimización y enmascaramiento** de identidades en vistas». Agregar `maskPlate` (usada en caseta) y aclarar que estas funciones se aplican **al construir la respuesta en el servidor**, no en el cliente. *Dice:* «…garantizando que… un observador de tráfico perimetral no puedan reconstruir la identidad civil…». *Debe decir:* «…reduciendo la identidad expuesta en caseta a nombre de pila, inicial del apellido y patente parcial.»
+**p. 52–53, Código 5 y su título.** Renombrar «Seudonimización de identidades civiles» a «**Minimización y enmascaramiento** de identidades en vistas». Agregar `maskPlate` (usada en notificaciones y bitácora) y aclarar que estas funciones se aplican **al construir la respuesta en el servidor**, no en el cliente. *Dice:* «…garantizando que… un observador de tráfico perimetral no puedan reconstruir la identidad civil…». *Debe decir:* «…reduciendo la identidad del conductor expuesta en caseta a nombre de pila e inicial del apellido. La patente se muestra completa porque es el dato con que el guardia coteja el vehículo físico, donde ya es visible.»
 
 **p. 53–54, Código 6.** Ajustar: la función debe leer la clave desde `env.ts` (`AUDIT_HMAC_KEY` validada), no desde `process.env.K_AUDIT_SECRET!`, e incluir en `D_n` la secuencia, el tipo de evento, la organización, el `actorRef` y la marca temporal:
 
@@ -410,8 +413,8 @@ En el texto, el nombre de la función es `canonicalStringify` (no `canonicalJson
 
 ## 5. Indicaciones para los capítulos 5 y 6 (hoy vacíos)
 
-1. **No usar** `qa-tests/test_lpr_benchmark.py` como evidencia: simula latencias con `time.sleep(random.uniform(...))` y no ejecuta el sistema.
-2. **No usar** el workflow `qa-quality-gate.yml` actual como evidencia: corre con `--suppress-exit-code` y siempre informa "APROBADO".
+1. `qa-tests/test_lpr_benchmark.py` simulaba latencias con `time.sleep(random.uniform(...))` y se eliminó. La evidencia de RQ-01 sale de `qa-tests/k6/access.js` y `qa-tests/k6/lpr.js` (latencia de la cabecera `Server-Timing`). Si el PDF lo menciona, reemplazarlo.
+2. El workflow `qa-quality-gate.yml`, que siempre informaba "APROBADO", se eliminó. Su función la cumple el job `integration` de `ci.yml`. Si el PDF lo menciona, reemplazarlo.
 3. Estructurar §5.2 con una tabla por requerimiento (RQ-01 a RQ-10) con estas columnas: prueba, herramienta, entorno, n de repeticiones, resultado y cumplimiento. Usar la matriz de la Fase 13 del plan de implementación.
-4. Declarar en §5.4 las limitaciones conocidas: patente enmascarada en caseta (QR prestado entre vehículos de patente similar), dependencia de Turnstile, TLS 1.2 habilitado por la plataforma, el superusuario de BD puede desactivar triggers (el HMAC detecta las alteraciones intermedias, pero **no el truncamiento de la cola** de la cadena, por no existir anclaje externo), sin bloqueo de cuenta (un atacante que resuelva los desafíos queda limitado solo por la cuota por sesión y el umbral global), serialización de la cadena global y pérdida de búsqueda parcial por patente y RUT.
+4. Declarar en §5.4 las limitaciones conocidas: dependencia de Turnstile, TLS 1.2 habilitado por la plataforma, el superusuario de BD puede desactivar triggers (el HMAC detecta las alteraciones intermedias, pero **no el truncamiento de la cola** de la cadena, por no existir anclaje externo), sin bloqueo de cuenta (un atacante que resuelva los desafíos queda limitado solo por la cuota por sesión y el umbral global), serialización de la cadena global y pérdida de búsqueda parcial por patente y RUT.
 5. En el capítulo 6, trabajo futuro: perfil de invitado, **anclaje externo periódico del último sello de la cadena** (para detectar el truncamiento), partición de la cadena por organización si el volumen lo exige, almacenamiento de claves en un KMS, monitoreo continuo (SIEM) y certificación formal ante la Agencia de Protección de Datos Personales.

@@ -17,7 +17,7 @@ function includeFor(organizationId: string) {
 /**
  * Consulta en pórtico (Fase 7, RT-03 / RQ-03 / D7). El guardia recibe SOLO el
  * veredicto minimizado (GuardVerdict): veredicto, "Nombre I.", patente
- * enmascarada, descripción del vehículo y una referencia opaca. Sin RUT,
+ * (dato operativo), descripción del vehículo y una referencia opaca. Sin RUT,
  * correo, credencial, rol ni infracciones. El ADMIN, que gestiona la
  * organización, recibe además los datos completos en `admin`.
  */

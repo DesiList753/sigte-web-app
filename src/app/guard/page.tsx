@@ -14,7 +14,7 @@ type Verdict = {
   autorizado: boolean;
   motivo?: "VEHICULO_NO_AUTORIZADO";
   nombreApellido: string;
-  patenteEnmascarada: string;
+  patente: string;
   vehiculo: string;
   vehicleRef: string;
   bloque: { id: string; name: string } | null;
@@ -335,7 +335,7 @@ function VerdictCard({
       )}
       <div className="row between" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <Plate size="lg">{verdict.patenteEnmascarada}</Plate>
+          <Plate size="lg">{verdict.patente}</Plate>
           <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>{verdict.vehiculo || "—"}</p>
           <p style={{ fontSize: 15, marginTop: 8, fontWeight: 600 }}>{verdict.nombreApellido}</p>
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>

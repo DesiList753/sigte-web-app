@@ -34,7 +34,7 @@ export const PATCH = withTenant<{ id: string }>(async (req, { session, params })
       return jsonError(409, "La solicitud de este vehículo aún no ha sido aprobada");
     }
     const updated = await prisma.vehicle.update({ where: { id: vehicle.id }, data: fields });
-    return NextResponse.json({ vehicle: toVehicleJSON(updated, session.role === "GUARD" ? "masked" : "full") });
+    return NextResponse.json({ vehicle: toVehicleJSON(updated) });
   }
 
   if (session.role !== "ADMIN") return jsonError(403, "Solo un administrador puede responder la solicitud");

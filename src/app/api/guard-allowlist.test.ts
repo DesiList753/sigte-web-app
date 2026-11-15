@@ -1,7 +1,8 @@
 /**
  * Evidencia de RQ-03 (RT-03 / D7): todo lo que recibe un GUARD en caseta se
  * limita al veredicto minimizado. Falla si aparece cualquier clave fuera de
- * GUARD_VERDICT_KEYS o si se cuela un correo, credencial, RUT o patente en claro.
+ * GUARD_VERDICT_KEYS o si se cuela un correo, credencial, RUT o el nombre completo.
+ * La patente sí va completa: es el dato operativo con que se coteja el vehículo.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +26,7 @@ import { ORG_A, params, tenantRequest } from "@/test/tenant";
 import { GET as lookup } from "./access/lookup/route";
 import { GET as listVehicles } from "./vehicles/route";
 
-const SECRET_VALUES = ["AB1234", "juana.perez@test.cl", "CRED-7781", "12.345.678-5", "Juana Pérez Soto"];
+const SECRET_VALUES = ["juana.perez@test.cl", "CRED-7781", "12.345.678-5", "Juana Pérez Soto"];
 
 const vehicle = {
   ...withCipher({ id: "8c7d6e5f-4a3b-4c2d-9e1f-0a9b8c7d6e5f", organizationId: ORG_A, plate: "AB1234" }),
@@ -50,7 +51,7 @@ function assertGuardSafe(verdict: Record<string, unknown>) {
   const text = JSON.stringify(verdict);
   for (const v of SECRET_VALUES) expect(text).not.toContain(v);
   expect(verdict.nombreApellido).toBe("Juana P.");
-  expect(verdict.patenteEnmascarada).toBe("AB**34");
+  expect(verdict.patente).toBe("AB1234");
 }
 
 describe("allowlist de caseta (RQ-03)", () => {

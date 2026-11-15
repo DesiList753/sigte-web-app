@@ -7,7 +7,7 @@ import { withLprDevice } from "@/lib/lpr-auth";
 import { LPR_MIN_CONFIDENCE } from "@/lib/lpr";
 import { checkAccessBlock } from "@/lib/access-rules";
 import { actorRef, sealAccess } from "@/lib/audit";
-import { maskedPlateOf, plateWhere } from "@/lib/pii";
+import { plateWhere, readPlate } from "@/lib/pii";
 import { maskPlate, normalizePlate } from "@/lib/masking";
 import { consume } from "@/lib/rate-limit";
 import { isUniqueViolation } from "@/lib/db-errors";
@@ -29,8 +29,8 @@ const captureSchema = z.strictObject({
 
 type Motivo = "BAJA_CONFIANZA" | "NO_REGISTRADO" | "VEHICULO_NO_AUTORIZADO" | "BLOQUE_CERRADO" | "BLOQUE_LLENO" | "BLOQUE_NO_ENCONTRADO";
 
-function deny(patenteEnmascarada: string, gateId: string, motivo: Motivo, started: number) {
-  return respond({ veredicto: "DENY", autorizado: false, patenteEnmascarada, gateId, motivo }, 200, started);
+function deny(patente: string, gateId: string, motivo: Motivo, started: number) {
+  return respond({ veredicto: "DENY", autorizado: false, patente, gateId, motivo }, 200, started);
 }
 
 function respond(body: Record<string, unknown>, status: number, started: number) {
@@ -39,7 +39,7 @@ function respond(body: Record<string, unknown>, status: number, started: number)
 
 async function registered(log: AccessLog & { vehicle: { id: string; plateCipher: string } }, gateId: string, started: number, status = 200) {
   return respond(
-    { veredicto: "ALLOW", autorizado: true, patenteEnmascarada: maskedPlateOf(log.vehicle), gateId, accessLogId: log.id },
+    { veredicto: "ALLOW", autorizado: true, patente: readPlate(log.vehicle), gateId, accessLogId: log.id },
     status,
     started
   );
@@ -65,15 +65,17 @@ export const POST = withLprDevice(async (req: NextRequest, { device, organizatio
   });
   if (previous) return registered(previous, gateId, started);
 
-  const masked = maskPlate(normalizePlate(body.plate));
-  if (body.confidence < LPR_MIN_CONFIDENCE) return deny(masked, gateId, "BAJA_CONFIANZA", started);
+  const plate = normalizePlate(body.plate);
+  // La respuesta lleva la patente completa (dato operativo); el aviso al dueño, enmascarada.
+  const masked = maskPlate(plate);
+  if (body.confidence < LPR_MIN_CONFIDENCE) return deny(plate, gateId, "BAJA_CONFIANZA", started);
 
   const vehicle = await prisma.vehicle.findUnique({ where: plateWhere(organizationId, body.plate) });
-  if (!vehicle) return deny(masked, gateId, "NO_REGISTRADO", started);
-  if (body.direction === "IN" && !vehicle.authorized) return deny(masked, gateId, "VEHICULO_NO_AUTORIZADO", started);
+  if (!vehicle) return deny(plate, gateId, "NO_REGISTRADO", started);
+  if (body.direction === "IN" && !vehicle.authorized) return deny(plate, gateId, "VEHICULO_NO_AUTORIZADO", started);
 
   const blockCheck = await checkAccessBlock(organizationId, body.direction, body.direction === "IN" ? device.blockId : null);
-  if (!blockCheck.ok) return deny(masked, gateId, blockCheck.reason, started);
+  if (!blockCheck.ok) return deny(plate, gateId, blockCheck.reason, started);
   const blockId = blockCheck.block?.id ?? null;
 
   try {

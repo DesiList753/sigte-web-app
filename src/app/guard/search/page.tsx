@@ -10,7 +10,7 @@ type Verdict = {
   veredicto: "ALLOW" | "DENY";
   motivo?: string;
   nombreApellido: string;
-  patenteEnmascarada: string;
+  patente: string;
   vehiculo: string;
   vehicleRef: string;
   bloque: { id: string; name: string } | null;
@@ -124,7 +124,7 @@ function GuardSearchInner() {
               {results.map((v) => (
                 <tr key={v.vehicleRef}>
                   <td>
-                    <Plate size="sm">{v.patenteEnmascarada}</Plate>
+                    <Plate size="sm">{v.patente}</Plate>
                   </td>
                   <td className="muted" style={{ fontSize: 12.5 }}>{v.vehiculo || "Sin datos"}</td>
                   <td style={{ fontWeight: 600 }}>{v.nombreApellido}</td>

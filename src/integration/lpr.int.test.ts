@@ -39,8 +39,8 @@ describe("RQ-08 · integración LPR (Postgres real)", () => {
   it("registra el ingreso sin guardia y lo sella (digest v2 verificable)", async () => {
     const res = await capture("cap-001");
     expect(res.status).toBe(201);
-    const { accessLogId, patenteEnmascarada } = await res.json();
-    expect(patenteEnmascarada).toBe("LP**44");
+    const { accessLogId, patente } = await res.json();
+    expect(patente).toBe("LPRX44");
     const log = await prisma.accessLog.findUniqueOrThrow({ where: { id: accessLogId } });
     expect(log).toMatchObject({ guardId: null, lprDeviceId: deviceId, lprCaptureId: "cap-001", method: "PLATE" });
     const rows = await verifyRows(prisma);

@@ -20,12 +20,12 @@ export const GET = withTenant(async (_req, { session }) => {
       user: { select: { id: true, name: true, email: true } },
     },
   });
-  // Fase 5/7: el guardia recibe la patente enmascarada y sin datos del dueño.
+  // Fase 5/7: el guardia recibe la patente (dato operativo) y no los datos del dueño.
   const guardView = session.role === "GUARD";
   return NextResponse.json({
     infractions: infractions.map(({ vehicle, user, ...i }) => ({
       ...i,
-      vehicle: toVehicleJSON(vehicle, guardView ? "masked" : "full"),
+      vehicle: toVehicleJSON(vehicle),
       user: guardView ? null : user,
     })),
   });
