@@ -107,6 +107,26 @@ describe("POST /api/access con QR (Fase 6, RQ-05)", () => {
     expect(prisma.securityEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: "QR_REPLAY", severity: "HIGH" }) });
   });
 
+  it("al llegar a 5 QR_REPLAY en 5 min desde la misma cuenta de guardia, avisa a los ADMIN (RT-01)", async () => {
+    vi.mocked(prisma.usedNonce.create).mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "6" })
+    );
+    vi.mocked(prisma.securityEvent.count).mockResolvedValueOnce(5);
+    vi.mocked(prisma.membership.findMany).mockResolvedValueOnce([{ userId: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d" }] as never);
+    const res = await post({ qrToken: await qrFor(), method: "QR", direction: "IN" });
+    expect(res.status).toBe(409);
+    expect(prisma.notification.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          organizationId: ORG_A,
+          userId: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          kind: "SYSTEM",
+          title: "Reutilización repetida de códigos QR",
+        }),
+      ],
+    });
+  });
+
   it("con QR exige el token y rechaza un vehicleId suelto (defecto 2)", async () => {
     const res = await post({ vehicleId: mockVehicle.id, method: "QR", direction: "IN" });
     expect(res.status).toBe(400);

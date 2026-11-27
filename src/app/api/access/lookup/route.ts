@@ -6,6 +6,8 @@ import { featureBlock } from "@/lib/plan";
 import { memberByCredential, ownerSelect, withFlatOwner } from "@/lib/members";
 import { verifyQrToken } from "@/lib/qr";
 import { plateWhere, readPlate, toGuardVerdict } from "@/lib/pii";
+import { securityEventFrom } from "@/lib/security-events";
+import { tenantSessionRef } from "@/lib/session-id";
 
 function includeFor(organizationId: string) {
   return {
@@ -70,6 +72,14 @@ export const GET = withTenant(
       ? await prisma.infraction.count({ where: { vehicleId: vehicle.id, status: "OPEN" } })
       : 0;
     const owner = withFlatOwner(vehicle).owner;
+    // RQ-07: audita toda consulta administrativa que entrega datos personales completos (sin PII en el detalle).
+    await securityEventFrom(req, {
+      type: "PII_VIEW",
+      organizationId,
+      userId: session.sub,
+      sessionRef: tenantSessionRef(session),
+      detail: { targetVehicleId: vehicle.id, targetUserId: owner.id },
+    });
     return NextResponse.json({
       verdict,
       admin: {

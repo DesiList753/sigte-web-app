@@ -115,6 +115,27 @@ describe("GET /api/access/lookup", () => {
       include: { owner: { select: { memberships: { where: unknown } } } };
     };
     expect(args.include.owner.select.memberships.where).toEqual({ organizationId: ORG_A });
+    expect(prisma.securityEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "PII_VIEW",
+        severity: "HIGH",
+        organizationId: ORG_A,
+        detail: { targetVehicleId: "89259b21-7e60-45a7-85df-2da67036b196", targetUserId: "0e3b8bea-16b1-4990-8056-99d61a79108e" },
+      }),
+    });
+    expect(prisma.securityAuditLog.createMany).toHaveBeenCalled();
+  });
+
+  it("al GUARD no le entrega datos completos ni registra PII_VIEW", async () => {
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(withCipher({
+      id: "89259b21-7e60-45a7-85df-2da67036b196",
+      organizationId: ORG_A,
+      plate: "AA1111",
+      owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
+    }) as never);
+    const body = await (await lookup("plate=AA1111", "GUARD")).json();
+    expect(body.admin).toBeUndefined();
+    expect(prisma.securityEvent.create).not.toHaveBeenCalled();
   });
 
   it("rechaza a un USER", async () => {

@@ -51,6 +51,15 @@ export async function asMember(user: { id: string; email: string; name: string }
   return build(path, `${COOKIE_NAME}=${token}`, init);
 }
 
+/** Crea un SUPER_ADMIN y devuelve una petición firmada para rutas /api/platform/*. */
+export async function asPlatform(path: string, init?: Init) {
+  const user = await prisma.user.create({
+    data: { email: `sa-${short()}@integracion.test`, name: "Super Admin", passwordHash: await hashPassword(PASSWORD), platformAdmin: true },
+  });
+  const token = await signToken({ sub: user.id, email: user.email, name: user.name, role: "SUPER_ADMIN", organizationId: null });
+  return build(path, `${COOKIE_NAME}=${token}`, init);
+}
+
 /** Petición anónima con una cookie de sesión anónima firmada (o sin cookie con `null`). */
 export function anonymous(path: string, init?: Init, anonCookie: string | null = newAnonCookieValue()) {
   return build(path, anonCookie ? `${ANON_COOKIE}=${anonCookie}` : null, init);

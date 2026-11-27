@@ -6,9 +6,9 @@ import { securityEventFrom } from "@/lib/security-events";
 
 /**
  * Estado de las cámaras LPR para la caseta (Fase 9, RQ-08). La PWA del guardia
- * lo consulta cada 2 s: sin heartbeat durante más de 5 s, el dispositivo está
- * fuera de línea y la caseta pasa a QR o credencial. La caída genera
- * LPR_OFFLINE una sola vez (actualización condicional).
+ * lo consulta cada 1 s: sin heartbeat durante más de 3,5 s, el dispositivo está
+ * fuera de línea y la caseta pasa a QR o credencial (peor caso ≤ 4,5 s < 5 s).
+ * La caída genera LPR_OFFLINE una sola vez (actualización condicional).
  */
 export const GET = withTenant(
   async (req, { session }) => {

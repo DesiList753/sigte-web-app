@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readdirSync, readFileSync, statSync } from "fs";
+import { join } from "path";
 
 vi.mock("@/lib/prisma", async () => {
   const { mockPrismaWithAudit } = await import("@/test/prisma");
@@ -6,7 +8,16 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { recordSecurityEvent } from "./security-events";
+import { recordSecurityEvent, SEVERITY } from "./security-events";
+
+function prodSourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return prodSourceFiles(full);
+    if (!/\.(ts|tsx)$/.test(name) || /\.test\.ts$/.test(name) || name === "security-events.ts") return [];
+    return [full];
+  });
+}
 
 describe("recordSecurityEvent", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -32,5 +43,15 @@ describe("recordSecurityEvent", () => {
   it("es best-effort: un fallo al registrar no lanza", async () => {
     vi.mocked(prisma.securityEvent.create).mockRejectedValueOnce(new Error("db caída"));
     await expect(recordSecurityEvent({ type: "AUTH_FAILURE", route: "/x" })).resolves.toBeUndefined();
+  });
+
+  it("RQ-07: el 100 % de los tipos definidos en SEVERITY tienen al menos un punto de emisión en src/", () => {
+    const corpus = prodSourceFiles(join(process.cwd(), "src"))
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n");
+    const defined = Object.keys(SEVERITY);
+    const missing = defined.filter((type) => !corpus.includes(`"${type}"`));
+    expect(missing).toEqual([]);
+    expect(defined.length).toBe(15);
   });
 });

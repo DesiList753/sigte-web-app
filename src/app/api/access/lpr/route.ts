@@ -11,6 +11,7 @@ import { plateWhere, readPlate } from "@/lib/pii";
 import { maskPlate, normalizePlate } from "@/lib/masking";
 import { consume } from "@/lib/rate-limit";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { securityEventFrom } from "@/lib/security-events";
 
 /**
  * Captura de una cámara LPR (Fase 9, RQ-08 / D4). El índice ciego resuelve la
@@ -49,6 +50,12 @@ export const POST = withLprDevice(async (req: NextRequest, { device, organizatio
   const started = performance.now();
   const quota = await consume("LPR", `dev:${device.id}`);
   if (!quota.allowed) {
+    await securityEventFrom(req, {
+      type: "RATE_LIMITED",
+      organizationId,
+      userId: device.id,
+      detail: { tier: "LPR", deviceId: device.id },
+    });
     return NextResponse.json(
       { error: "Demasiadas capturas. Espera un momento.", code: "RATE_LIMITED" },
       { status: 429, headers: { "Retry-After": String(quota.retryAfter) } }

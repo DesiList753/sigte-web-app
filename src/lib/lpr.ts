@@ -13,8 +13,15 @@ export const LPR_KEY_HEADER = "x-lpr-api-key";
 export const LPR_MIN_CONFIDENCE = 0.85;
 /** Intervalo del heartbeat de la cámara. */
 export const LPR_HEARTBEAT_MS = 2_000;
-/** Sin heartbeat durante más de 5 s, el dispositivo está fuera de línea (RQ-08). */
-export const LPR_OFFLINE_AFTER_MS = 5_000;
+/**
+ * Sin heartbeat durante más de 3,5 s, el dispositivo está fuera de línea (RQ-08).
+ * Combinado con el polling de la PWA cada 1 s (LPR_STATUS_POLL_MS), garantiza
+ * una detección y conmutación visual en ≤ 4,5 s incluso medido desde el último
+ * latido exitoso (cumpliendo estrictamente el umbral de ≤ 5 s).
+ */
+export const LPR_OFFLINE_AFTER_MS = 3_500;
+/** Intervalo de consulta del estado LPR desde la PWA del guardia. */
+export const LPR_STATUS_POLL_MS = 1_000;
 
 const KEY_RE = /^sigte_lpr_([A-Za-z0-9_-]{8})_([A-Za-z0-9_-]{43})$/;
 

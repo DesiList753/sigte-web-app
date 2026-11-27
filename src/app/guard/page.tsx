@@ -50,7 +50,8 @@ export default function GuardAccess() {
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const lprEnabled = useFeature("LPR");
-  // Porterías con la cámara LPR fuera de línea (Fase 9, RQ-08): sin señal > 5 s.
+  // Porterías con la cámara LPR fuera de línea (Fase 9, RQ-08): sin señal > 3,5 s.
+  // Polling cada 1 s (LPR_STATUS_POLL_MS) → conmutación en ≤ 4,5 s en el peor caso.
   const [lprOffline, setLprOffline] = useState<string[]>([]);
 
   useEffect(() => {
@@ -81,7 +82,7 @@ export default function GuardAccess() {
       }
     }
     poll();
-    const timer = setInterval(poll, 2000);
+    const timer = setInterval(poll, 1000);
     return () => {
       alive = false;
       clearInterval(timer);
@@ -97,11 +98,15 @@ export default function GuardAccess() {
   async function lookup(value?: string) {
     const v = (value ?? query).trim();
     if (!v) return;
+    // RQ-02: marca Performance API para medir las 30 lecturas del ciclo en caseta (≤ 2 s).
+    performance.mark("sigte:lookup-start");
     const r = await fetch(
       `/api/access/lookup?${mode}=${encodeURIComponent(v)}`
     ).then((r) => r.json());
     setResult(r);
     setIdentifiedBy(r.verdict ? { mode, value: v } : null);
+    performance.mark("sigte:lookup-end");
+    performance.measure("sigte:verdict-cycle", "sigte:lookup-start", "sigte:lookup-end");
     if (r.qrError === "expirado") toast.error("QR expirado (válido por 5 minutos)");
     else if (r.qrError === "invalido") toast.error("QR inválido o falsificado");
     else if (r.qrError === "usado") toast.error("Este QR ya fue utilizado. Pide al conductor que genere uno nuevo.");

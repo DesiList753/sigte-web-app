@@ -2,7 +2,8 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { verifyChain, verifyRows } from "@/lib/audit-chain";
 import { POST } from "@/app/api/access/route";
-import { asMember, createMember, createOrg, createVehicle, owner, params } from "./helpers";
+import { POST as VERIFY } from "@/app/api/platform/audit/verify/route";
+import { asMember, asPlatform, createMember, createOrg, createVehicle, owner, params } from "./helpers";
 
 /**
  * RQ-04 / RT-06: la app (sigte_app) no puede alterar las bitácoras, y si el
@@ -72,5 +73,16 @@ describe("RQ-04 · bitácoras append-only y cadena HMAC (Postgres real)", () => 
       await owner.$executeRawUnsafe(`ALTER TABLE "SecurityAuditLog" ENABLE TRIGGER sal_no_update_delete`);
     }
     expect((await verifyChain(prisma)).valid).toBe(true);
+  });
+
+  it("POST /api/platform/audit/verify (SUPER_ADMIN) verifica y sella el eslabón CHAIN_VERIFIED", async () => {
+    const res = await VERIFY(await asPlatform("/api/platform/audit/verify", { method: "POST" }), params({}));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status.valid).toBe(true);
+    expect(body.chain.valid).toBe(true);
+    expect(body.rows.valid).toBe(true);
+    const last = await prisma.securityAuditLog.findFirst({ orderBy: { sequence: "desc" } });
+    expect(last?.eventType).toBe("CHAIN_VERIFIED");
   });
 });

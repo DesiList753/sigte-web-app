@@ -27,7 +27,7 @@ describe("claves de dispositivo LPR (Fase 9)", () => {
     expect(lprKeyMatches(apiKey.slice(0, -1) + (apiKey.endsWith("A") ? "B" : "A"), keyHash)).toBe(false);
   });
 
-  it("fuera de línea si el último heartbeat tiene más de 5 s", () => {
+  it("fuera de línea si el último heartbeat supera el umbral LPR_OFFLINE_AFTER_MS (3,5 s)", () => {
     const now = Date.now();
     expect(isLprOnline(null, now)).toBe(false);
     expect(isLprOnline(new Date(now - LPR_OFFLINE_AFTER_MS), now)).toBe(true);

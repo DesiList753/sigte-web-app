@@ -135,6 +135,14 @@ describe("POST /api/access/lpr (Fase 9)", () => {
     const res = await POST(req("/api/access/lpr", { ...capture, vehicleId: vehicle.id }));
     expect(res.status).toBe(400);
   });
+
+  it("al superar la cuota LPR responde 429 y registra RATE_LIMITED", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 121, windowStart: new Date() }] as never);
+    const res = await POST(req("/api/access/lpr", capture));
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe("RATE_LIMITED");
+    expect(securityEvents()).toContain("RATE_LIMITED");
+  });
 });
 
 describe("POST /api/access/lpr/heartbeat (Fase 9)", () => {

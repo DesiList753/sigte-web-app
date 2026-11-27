@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { verifyRows } from "@/lib/audit-chain";
+import { LPR_OFFLINE_AFTER_MS } from "@/lib/lpr";
 import { POST as CREATE } from "@/app/api/lpr-devices/route";
 import { PATCH } from "@/app/api/lpr-devices/[id]/route";
 import { GET as STATUS } from "@/app/api/lpr-devices/status/route";
@@ -55,13 +56,13 @@ describe("RQ-08 · integración LPR (Postgres real)", () => {
     expect(await prisma.accessLog.count({ where: { lprDeviceId: deviceId, lprCaptureId: "cap-002" } })).toBe(1);
   });
 
-  it("heartbeat → en línea; sin señal por más de 5 s → fuera de línea con un solo LPR_OFFLINE", async () => {
+  it("heartbeat → en línea; sin señal sobre LPR_OFFLINE_AFTER_MS (3,5 s) → fuera de línea con un solo LPR_OFFLINE", async () => {
     expect((await HEARTBEAT(lpr("/api/access/lpr/heartbeat", { latencyMs: 12 }))).status).toBe(200);
     const statusReq = () => asMember(guard, "GUARD", orgId, "/api/lpr-devices/status");
     expect((await (await STATUS(await statusReq(), params({}))).json()).devices[0].online).toBe(true);
 
-    // Simula 6 s sin heartbeat (el estado vive en la BD, no en memoria).
-    await owner.lprDevice.update({ where: { id: deviceId }, data: { lastSeenAt: new Date(Date.now() - 6_000) } });
+    // Simula pérdida de heartbeat superando LPR_OFFLINE_AFTER_MS (el estado vive en la BD, no en memoria).
+    await owner.lprDevice.update({ where: { id: deviceId }, data: { lastSeenAt: new Date(Date.now() - LPR_OFFLINE_AFTER_MS - 500) } });
     const [a, b] = await Promise.all([STATUS(await statusReq(), params({})), STATUS(await statusReq(), params({}))]);
     expect((await a.json()).devices[0].online).toBe(false);
     expect((await b.json()).offline).toBe(1);

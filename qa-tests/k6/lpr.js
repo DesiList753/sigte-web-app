@@ -1,25 +1,32 @@
 // Benchmark real de la captura LPR (Fase 9 / RQ-01). Ejecuta contra un preview
 // o el laboratorio, NUNCA contra producción:
 //
-//   k6 run -e BASE_URL=https://<preview>.vercel.app -e LPR_KEY=sigte_lpr_... \
-//          -e PLATES=BBCL12,CDFG34 qa-tests/k6/lpr.js
+//   k6 run -e BASE_URL=http://localhost:3000 -e LPR_KEYS=sigte_lpr_1,sigte_lpr_2,... \
+//          -e PLATES=BBCL12,CDFG34 -e RATE=20 qa-tests/k6/lpr.js
 //
-// LPR_KEY es la clave de una cámara de prueba (Configuración → Portería LPR).
-// PLATES son patentes sintéticas del seed. La cuota LPR es de 120/min por
-// dispositivo: para 50 req/s se necesitan varias cámaras (LPR_KEYS separadas
-// por coma), cada una bajo su cuota.
+// LPR_KEYS son claves de cámaras de prueba (Configuración → Portería LPR).
+// PLATES son patentes sintéticas del seed. La cuota LPR es de 120/min (2 req/s)
+// por dispositivo: se exige al menos ceil(RATE / 2) dispositivos distintos para
+// medir el rendimiento del backend sin activar respuestas 429 del limitador.
 import http from "k6/http";
 import { check } from "k6";
 import { Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:3000";
-const KEYS = (__ENV.LPR_KEYS || __ENV.LPR_KEY || "").split(",").filter(Boolean);
-const PLATES = (__ENV.PLATES || "BBCL12").split(",");
+const KEYS = (__ENV.LPR_KEYS || __ENV.LPR_KEY || "").split(",").map((k) => k.trim()).filter(Boolean);
+const PLATES = (__ENV.PLATES || "BBCL12").split(",").map((p) => p.trim()).filter(Boolean);
+const RATE = Number(__ENV.RATE || 20);
 const serverTime = new Trend("server_timing_app", true);
 
 export const options = {
   scenarios: {
-    capturas: { executor: "constant-arrival-rate", rate: Number(__ENV.RATE || 50), timeUnit: "1s", duration: __ENV.DURATION || "2m", preAllocatedVUs: 60 },
+    capturas: {
+      executor: "constant-arrival-rate",
+      rate: RATE,
+      timeUnit: "1s",
+      duration: __ENV.DURATION || "1m",
+      preAllocatedVUs: Math.max(30, RATE + 10),
+    },
   },
   thresholds: {
     http_req_failed: ["rate<0.01"],
@@ -29,6 +36,12 @@ export const options = {
 
 export function setup() {
   if (KEYS.length === 0) throw new Error("Define LPR_KEY o LPR_KEYS");
+  const minKeys = Math.ceil(RATE / 2);
+  if (KEYS.length < minKeys) {
+    throw new Error(
+      `Cuota LPR es 120 req/min (2 req/s) por cámara: para RATE=${RATE} req/s necesitas al menos ${minKeys} claves en LPR_KEYS (tienes ${KEYS.length}).`
+    );
+  }
 }
 
 export default function lprCapture() {
