@@ -13,6 +13,7 @@ prisma/dev.db-journal
 .vercel
 .env*.local
 .playwright-mcp
+.playwright-cli
 tsconfig.tsbuildinfo
 
 demo-activity-*.json
