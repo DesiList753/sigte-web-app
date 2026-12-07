@@ -6,6 +6,7 @@ build/
 .DS_Store
 .env
 .env.local
+.env.production.local
 prisma/dev.db
 prisma/dev.db-journal
 
