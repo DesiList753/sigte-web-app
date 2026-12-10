@@ -23,6 +23,7 @@ export const TIERS = {
   QR: { limit: 10, windowMs: 60_000 },
   ACCESS: { limit: 60, windowMs: 60_000 },
   LPR: { limit: 120, windowMs: 60_000 },
+  LPR_HEARTBEAT: { limit: 60, windowMs: 60_000 },
 } as const;
 export type Tier = keyof typeof TIERS;
 

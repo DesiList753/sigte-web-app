@@ -1,11 +1,12 @@
 import { Resend } from "resend";
+import { maskEmail } from "./masking";
 
 const FROM = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
 
 export async function sendInvitationEmail(to: string, organizationName: string, inviteUrl: string) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    console.warn("[email] RESEND_API_KEY no configurada; omitiendo envío a", to);
+    console.warn("[email] RESEND_API_KEY no configurada; omitiendo envío a", maskEmail(to));
     return;
   }
   const resend = new Resend(apiKey);
@@ -27,7 +28,7 @@ function escapeHtml(text: string) {
 export async function sendPasswordResetEmail(to: string, resetUrl: string) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    console.warn("[email] RESEND_API_KEY no configurada; omitiendo envío a", to);
+    console.warn("[email] RESEND_API_KEY no configurada; omitiendo envío a", maskEmail(to));
     return;
   }
   const resend = new Resend(apiKey);

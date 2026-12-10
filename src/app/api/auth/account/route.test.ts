@@ -69,4 +69,11 @@ describe("POST /api/auth/account", () => {
     expect(res.status).toBe(400);
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
+
+  it("incrementa el contador de sesión para exigir CAPTCHA ante altas repetidas sin penalizar cuentas", async () => {
+    await POST(request(person));
+    expect(prisma.securityEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: "AUTH_FAILURE", detail: expect.objectContaining({ reason: "ACCOUNT_SIGNUP" }) }),
+    });
+  });
 });

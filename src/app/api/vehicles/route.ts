@@ -3,7 +3,7 @@ import { z } from "zod";
 import { idParam } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { jsonError, parseJson, planError, withTenant } from "@/lib/api";
+import { credentialsOff, jsonError, parseJson, planError, withTenant } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { notifyAdmins } from "@/lib/join";
 import { memberByCredential, ownerSelect, withFlatOwner } from "@/lib/members";
@@ -37,8 +37,14 @@ export const GET = withTenant(async (req, { session }) => {
     const term = plate ?? q;
     if (term && looksLikePlate(term)) {
       where.plateIndex = plateIndexFor(organizationId, term);
-    } else if (credential || term) {
-      const member = await memberByCredential(organizationId, (credential ?? term)!);
+    } else if (credential) {
+      if (!session.credentials) return credentialsOff();
+      const member = await memberByCredential(organizationId, credential);
+      if (!member) return NextResponse.json({ vehicles: [] });
+      where.ownerId = member.userId;
+    } else if (term) {
+      if (!session.credentials) return NextResponse.json({ vehicles: [] });
+      const member = await memberByCredential(organizationId, term);
       if (!member) return NextResponse.json({ vehicles: [] });
       where.ownerId = member.userId;
     } else if (!inside) {

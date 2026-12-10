@@ -20,7 +20,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
 import { POST } from "./route";
-import { ORG_A, ORG_B, accountRequest, onlyMemberOf } from "@/test/tenant";
+import { ORG_A, ORG_B, accountRequest, onlyMemberOf, params } from "@/test/tenant";
 
 async function cookieSet() {
   return vi.mocked((await cookies()).set);
@@ -28,7 +28,7 @@ async function cookieSet() {
 
 async function switchTo(organizationId: string) {
   const req = await accountRequest("/api/auth/switch", { sub: "1185bc8e-750c-4561-86bc-b2da85fe00db" }, { method: "POST", body: { organizationId } });
-  return POST(req);
+  return POST(req, params({}));
 }
 
 describe("POST /api/auth/switch", () => {
@@ -99,8 +99,19 @@ describe("POST /api/auth/switch", () => {
       { sub: "root", platformAdmin: true },
       { method: "POST", body: { organizationId: ORG_A } }
     );
-    const res = await POST(req);
+    const res = await POST(req, params({}));
     expect(res.status).toBe(401);
+    expect(prisma.membership.findUnique).not.toHaveBeenCalled();
+    expect(prisma.securityEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: "TENANT_DENIED" }),
+    });
+  });
+
+  it("aplica cuota AUTH por sesión", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 11, windowStart: new Date() }] as never);
+    const res = await switchTo(ORG_B);
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe("RATE_LIMITED");
     expect(prisma.membership.findUnique).not.toHaveBeenCalled();
   });
 });

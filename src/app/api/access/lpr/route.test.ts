@@ -164,4 +164,15 @@ describe("POST /api/access/lpr/heartbeat (Fase 9)", () => {
     await HEARTBEAT(req("/api/access/lpr/heartbeat", {}));
     expect(prisma.lprDevice.updateMany).not.toHaveBeenCalled();
   });
+
+  it("al superar la cuota LPR_HEARTBEAT responde 429 y registra RATE_LIMITED", async () => {
+    vi.mocked(prisma.lprDevice.findUnique).mockResolvedValue(device() as never);
+    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ count: 61, windowStart: new Date() }] as never);
+    const res = await HEARTBEAT(req("/api/access/lpr/heartbeat", { latencyMs: 20 }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBeTruthy();
+    expect((await res.json()).code).toBe("RATE_LIMITED");
+    expect(securityEvents()).toContain("RATE_LIMITED");
+    expect(prisma.lprDevice.update).not.toHaveBeenCalled();
+  });
 });

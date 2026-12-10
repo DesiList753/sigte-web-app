@@ -41,7 +41,11 @@ const ALL: KeyName[] = ["QR_SECRET", "DATA_ENCRYPTION_KEY", "BLIND_INDEX_KEY", "
  */
 export function assertKeys(): void {
   const values: [string, string][] = ALL.map((name) => [name, key(name).toString("hex")]);
-  values.push(["JWT_SECRET", Buffer.from(requireSecret("JWT_SECRET", "dev-only-secret-replace")).toString("hex")]);
+  const jwtSecret = requireSecret("JWT_SECRET", "dev-only-secret-replace");
+  if ((readEnv("JWT_SECRET") || process.env.NODE_ENV === "production") && Buffer.byteLength(jwtSecret, "utf8") < 32) {
+    throw new Error("JWT_SECRET debe tener al menos 32 bytes (256 bits)");
+  }
+  values.push(["JWT_SECRET", Buffer.from(jwtSecret).toString("hex")]);
   const seen = new Map<string, string>();
   for (const [name, hex] of values) {
     const other = seen.get(hex);

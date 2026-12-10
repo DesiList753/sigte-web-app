@@ -29,4 +29,4 @@ export const POST = withLprDevice(async (req: NextRequest, { device, organizatio
     }
   }
   return NextResponse.json({ ok: true });
-});
+}, { rateLimit: "LPR_HEARTBEAT" });

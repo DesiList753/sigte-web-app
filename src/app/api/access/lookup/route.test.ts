@@ -138,6 +138,20 @@ describe("GET /api/access/lookup", () => {
     expect(prisma.securityEvent.create).not.toHaveBeenCalled();
   });
 
+  it("al ADMIN con view=guard le entrega solo el veredicto minimizado y no registra PII_VIEW", async () => {
+    vi.mocked(prisma.vehicle.findUnique).mockResolvedValue(withCipher({
+      id: "89259b21-7e60-45a7-85df-2da67036b196",
+      organizationId: ORG_A,
+      plate: "AA1111",
+      owner: { id: "0e3b8bea-16b1-4990-8056-99d61a79108e", name: "Dueña", email: "d@test.cl", memberships: [{ role: "USER", credentialId: "C-A" }] },
+    }) as never);
+    const res = await GET(await tenantRequest("/api/access/lookup?plate=AA1111&view=guard", { role: "ADMIN" }), params({}));
+    const body = await res.json();
+    expect(body.verdict).toBeTruthy();
+    expect(body.admin).toBeUndefined();
+    expect(prisma.securityEvent.create).not.toHaveBeenCalled();
+  });
+
   it("rechaza a un USER", async () => {
     const res = await lookup("plate=BB1111", "USER");
     expect(res.status).toBe(403);

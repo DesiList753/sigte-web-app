@@ -29,7 +29,6 @@ const PUBLIC: Record<string, string> = {
   "auth/register": "pública interactiva: capas de RT-07 y Turnstile",
   "auth/reset-password": "pública interactiva: token de un solo uso y Turnstile",
   "auth/signup": "pública interactiva: capas de RT-07 y Turnstile",
-  "auth/switch": "revalida la membresía del usuario de la sesión",
   "access/lpr": "clave de dispositivo (withLprDevice)",
   "access/lpr/heartbeat": "clave de dispositivo (withLprDevice)",
   "cron/pruning": "Authorization: Bearer CRON_SECRET",
@@ -52,7 +51,7 @@ type Entry = { route: string; file: string; method: string; kind: "tenant" | "pl
 
 function entries(): Entry[] {
   return routeFiles(API).flatMap((file) => {
-    const route = relative(API, file).replace(/\/route\.ts$/, "");
+    const route = relative(API, file).replace(/\\/g, "/").replace(/\/route\.ts$/, "");
     const src = readFileSync(file, "utf8");
     return METHODS.filter((m) => new RegExp(`export (const|async function|function) ${m}\\b`).test(src)).map((method) => {
       const start = src.search(new RegExp(`export (const|async function|function) ${method}\\b`));

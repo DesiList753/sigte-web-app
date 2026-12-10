@@ -60,18 +60,25 @@ describe("PATCH /api/infractions/[id]", () => {
     expect(res.status).toBe(403);
   });
 
-  it("permite a GUARD resolver y guarda trazabilidad de quién resolvió", async () => {
-    const res = await callPatch("GUARD", "guard-1", { status: "RESOLVED", resolution: "pagó la multa" });
+  it("permite a ADMIN resolver y guarda trazabilidad de quién resolvió", async () => {
+    const res = await callPatch("ADMIN", "admin-1", { status: "RESOLVED", resolution: "pagó la multa" });
     expect(res.status).toBe(200);
     expect(prisma.infraction.update).toHaveBeenCalledWith({
       where: { id: "9daed04d-4ac0-41cd-820a-92f0d8f99d44" },
       data: expect.objectContaining({
         status: "RESOLVED",
-        resolvedById: "guard-1",
+        resolvedById: "admin-1",
         resolution: "pagó la multa",
       }),
     });
     expect(prisma.auditLog.create).toHaveBeenCalledWith(auditedIn(ORG_A, "RESOLVE", "INFRACTION"));
+  });
+
+  it("rechaza a un GUARD (solo ADMIN resuelve y USER reconoce)", async () => {
+    const res = await callPatch("GUARD", "guard-1", { status: "RESOLVED", resolution: "intento" });
+    expect(res.status).toBe(403);
+    expect(prisma.infraction.update).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it("un ADMIN de otra organización no puede tocar la infracción", async () => {

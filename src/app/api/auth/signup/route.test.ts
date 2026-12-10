@@ -160,4 +160,11 @@ describe("POST /api/auth/signup", () => {
     expect(res.status).toBe(400);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+
+  it("incrementa el contador de sesión para exigir CAPTCHA ante altas repetidas", async () => {
+    await POST(request(form));
+    expect(prisma.securityEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type: "AUTH_FAILURE", detail: expect.objectContaining({ reason: "ORG_SIGNUP" }) }),
+    });
+  });
 });

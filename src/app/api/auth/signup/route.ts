@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { SIGNUP_PLAN, createOrganization, slugSchema } from "@/lib/organizations";
 import { maskEmail } from "@/lib/masking";
 import { isUniqueViolation } from "@/lib/db-errors";
-import { authGate } from "@/lib/auth-gate";
+import { authFailure, authGate } from "@/lib/auth-gate";
 
 const schema = z.object({
   organizationName: z.string().trim().min(2, "Escribe el nombre de la organización").max(120),
@@ -29,6 +29,9 @@ export async function POST(req: NextRequest) {
   const email = data.email.toLowerCase();
   const gate = await authGate(req, { action: "signup", account: email, turnstileToken: data.turnstileToken });
   if (!gate.ok) return gate.response;
+  // Cada intento cuenta en la SESIÓN: altas repetidas de organizaciones exigen
+  // CAPTCHA desde el segundo intento sin penalizar cuentas de terceros.
+  await authFailure(req, { ...gate.refs, accountRef: undefined }, { reason: "ORG_SIGNUP" });
   const [slugTaken, emailTaken, plan] = await Promise.all([
     prisma.organization.findUnique({ where: { slug: data.slug }, select: { id: true } }),
     prisma.user.findUnique({ where: { email }, select: { id: true } }),

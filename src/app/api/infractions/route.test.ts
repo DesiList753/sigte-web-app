@@ -50,6 +50,13 @@ describe("GET /api/infractions", () => {
       expect.objectContaining({ where: { organizationId: ORG_A, userId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } })
     );
   });
+
+  it("a un GUARD lo limita a las infracciones que registró", async () => {
+    await GET(await tenantRequest("/api/infractions", { role: "GUARD", sub: "0f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f" }), params({}));
+    expect(prisma.infraction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: ORG_A, guardId: "0f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f" } })
+    );
+  });
 });
 
 describe("POST /api/infractions", () => {

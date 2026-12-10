@@ -101,7 +101,7 @@ export default function GuardAccess() {
     // RQ-02: marca Performance API para medir las 30 lecturas del ciclo en caseta (≤ 2 s).
     performance.mark("sigte:lookup-start");
     const r = await fetch(
-      `/api/access/lookup?${mode}=${encodeURIComponent(v)}`
+      `/api/access/lookup?${mode}=${encodeURIComponent(v)}&view=guard`
     ).then((r) => r.json());
     setResult(r);
     setIdentifiedBy(r.verdict ? { mode, value: v } : null);
@@ -344,7 +344,7 @@ function VerdictCard({
           <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>{verdict.vehiculo || "—"}</p>
           <p style={{ fontSize: 15, marginTop: 8, fontWeight: 600 }}>{verdict.nombreApellido}</p>
           <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            Compara los caracteres visibles con la patente del vehículo.
+            Coteja la patente, marca, modelo y color con el vehículo físico.
           </p>
         </div>
         {verdict.bloque && <Badge kind="info">{verdict.bloque.name}</Badge>}

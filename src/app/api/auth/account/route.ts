@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ACCOUNT_HOME, hashPassword, setSessionCookie } from "@/lib/auth";
 import { signToken } from "@/lib/jwt";
 import { jsonError, parseJson } from "@/lib/api";
-import { authGate } from "@/lib/auth-gate";
+import { authFailure, authGate } from "@/lib/auth-gate";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Escribe tu nombre completo"),
@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
   // Fase 8: alta pública de cuenta, con la misma compuerta (cuota y CAPTCHA) que el alta de organización.
   const gate = await authGate(req, { action: "signup", account: email, turnstileToken: parsed.data.turnstileToken });
   if (!gate.ok) return gate.response;
+  // Cada intento cuenta en la SESIÓN: altas repetidas desde la misma sesión exigen
+  // CAPTCHA desde el segundo intento sin penalizar cuentas de terceros.
+  await authFailure(req, { ...gate.refs, accountRef: undefined }, { reason: "ACCOUNT_SIGNUP" });
 
   const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (exists) return jsonError(409, "Ese correo ya tiene cuenta en S.I.G.T.E. Inicia sesión.");

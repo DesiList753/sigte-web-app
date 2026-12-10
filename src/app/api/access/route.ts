@@ -18,7 +18,7 @@ import { tenantSessionRef } from "@/lib/session-id";
 
 export const GET = withTenant(async (req, { session }) => {
   const url = new URL(req.url);
-  const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "50", 10), 500);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") ?? "50", 10) || 50, 1), 500);
   const format = url.searchParams.get("format");
   const blocked = format === "csv" ? featureBlock(session.plan, "REPORTS") : null;
   if (blocked) return planError(blocked);

@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { GET, POST } from "./route";
 import { ORG_A, auditedIn, params, scopedTo, tenantRequest } from "@/test/tenant";
 
-const newUser = { email: "Nuevo@Test.cl", password: "segura1", name: "Nuevo", role: "GUARD" };
+const newUser = { email: "Nuevo@Test.cl", password: "segura12", name: "Nuevo", role: "GUARD" };
 
 describe("GET /api/users", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -140,6 +140,13 @@ describe("POST /api/users", () => {
       where: { organizationId_credentialId: { organizationId: ORG_A, credentialId: "C-1" } },
       select: { id: true, userId: true },
     });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("exige una contraseña de al menos 8 caracteres", async () => {
+    const req = await tenantRequest("/api/users", { role: "ADMIN" }, { method: "POST", body: { ...newUser, password: "corta12" } });
+    const res = await POST(req, params({}));
+    expect(res.status).toBe(400);
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 });

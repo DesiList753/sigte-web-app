@@ -229,7 +229,7 @@ export default function AdminUsers() {
                 className="input"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 value={newUser.password}
                 onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
               />

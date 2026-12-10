@@ -75,6 +75,17 @@ describe("GET /api/access", () => {
       expect.objectContaining({ where: { organizationId: ORG_A, vehicle: { ownerId: "d6d77053-92bc-4af6-8332-8bea8c4c6904" } } })
     );
   });
+
+  it("normaliza el parámetro limit ante valores inválidos o fuera de rango", async () => {
+    await GET(await tenantRequest("/api/access?limit=abc", { role: "GUARD" }), params({}));
+    expect(prisma.accessLog.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ take: 50 }));
+
+    await GET(await tenantRequest("/api/access?limit=-10", { role: "GUARD" }), params({}));
+    expect(prisma.accessLog.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ take: 1 }));
+
+    await GET(await tenantRequest("/api/access?limit=9999", { role: "GUARD" }), params({}));
+    expect(prisma.accessLog.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ take: 500 }));
+  });
 });
 
 const qrFor = async (organizationId = ORG_A, at?: number) =>

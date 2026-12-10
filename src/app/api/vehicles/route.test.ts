@@ -43,6 +43,26 @@ describe("GET /api/vehicles", () => {
       expect.objectContaining({ where: { organizationId: ORG_A, archivedAt: null, ownerId: "ba513e5d-1619-4430-8d09-0b44b34598d5" } })
     );
   });
+
+  it("en vista guardia rechaza ?credential= si la organización no usa credenciales", async () => {
+    const res = await GET(
+      await tenantRequest("/api/vehicles?credential=USR-0001", { role: "GUARD", credentials: false }),
+      params({})
+    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CREDENTIALS_OFF");
+    expect(prisma.membership.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("en vista guardia, ?q= no consulta credenciales cuando están desactivadas", async () => {
+    const res = await GET(
+      await tenantRequest("/api/vehicles?q=USR-0001", { role: "GUARD", credentials: false }),
+      params({})
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ vehicles: [] });
+    expect(prisma.membership.findUnique).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/vehicles", () => {

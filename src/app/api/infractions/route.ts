@@ -10,6 +10,7 @@ import { maskedPlateOf, plateWhere, toVehicleJSON } from "@/lib/pii";
 export const GET = withTenant(async (_req, { session }) => {
   const where: Prisma.InfractionWhereInput = { organizationId: session.organizationId };
   if (session.role === "USER") where.userId = session.sub;
+  else if (session.role === "GUARD") where.guardId = session.sub;
 
   const infractions = await prisma.infraction.findMany({
     where,

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui-system";
 import { AuditTable, type AuditRow } from "@/components/AuditTable";
 import { IntegrityStatus, type IntegrityInfo } from "@/components/IntegrityStatus";
+import { RetentionControl } from "@/components/RetentionControl";
 import { SecurityEventsTable } from "@/components/SecurityEventsTable";
 
 type Organization = { id: string; displayName: string };
@@ -60,6 +61,9 @@ export default function PlatformAudit() {
       </div>
       <Card style={{ marginBottom: 16, padding: 16 }}>
         {integrity !== undefined && <IntegrityStatus status={integrity} canVerify />}
+      </Card>
+      <Card style={{ marginBottom: 16, padding: 16 }}>
+        <RetentionControl />
       </Card>
       <div className="row" role="tablist" style={{ gap: 8, marginBottom: 12 }}>
         <button role="tab" aria-selected={tab === "audit"} className={`btn ${tab === "audit" ? "" : "ghost"}`} onClick={() => setTab("audit")}>

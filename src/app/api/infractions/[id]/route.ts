@@ -31,7 +31,7 @@ export const PATCH = withTenant<{ id: string }>(
         return jsonError(400, "La infracción ya fue procesada");
     }
 
-    const closes = session.role !== "USER" && (status === "RESOLVED" || status === "DISMISSED");
+    const closes = session.role === "ADMIN" && (status === "RESOLVED" || status === "DISMISSED");
     // Cada cambio de estado sella el nuevo digest de la fila (Fase 3); solo cambian
     // status y resolución: el trigger impide tocar los campos probatorios.
     const updated = await prisma.$transaction(async (tx) => {
@@ -56,5 +56,5 @@ export const PATCH = withTenant<{ id: string }>(
     });
     return NextResponse.json({ infraction: updated });
   },
-  { roles: ["USER", "GUARD", "ADMIN"], feature: "INFRACTIONS" }
+  { roles: ["USER", "ADMIN"], feature: "INFRACTIONS" }
 );

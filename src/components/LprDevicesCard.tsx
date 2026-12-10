@@ -112,7 +112,7 @@ export function LprDevicesCard() {
       }
     >
       <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>
-        Cada cámara se autentica con su propia clave. Si deja de enviar señal por más de 5 segundos, la caseta pasa a
+        Cada cámara se autentica con su propia clave. Si deja de enviar señal por más de 3,5 segundos, la caseta pasa a
         QR o credencial.
       </p>
       <table className="table">

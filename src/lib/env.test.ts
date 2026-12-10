@@ -75,6 +75,14 @@ describe("assertKeys (Fase 1)", () => {
     const { assertKeys } = await import("./keys");
     expect(() => assertKeys()).not.toThrow();
   });
+
+  it("rechaza un JWT_SECRET de menos de 32 bytes y acepta uno de ≥ 32 bytes", async () => {
+    vi.stubEnv("JWT_SECRET", "demasiado-corto");
+    const { assertKeys } = await import("./keys");
+    expect(() => assertKeys()).toThrow(/32 bytes/);
+    vi.stubEnv("JWT_SECRET", "x".repeat(32));
+    expect(() => assertKeys()).not.toThrow();
+  });
 });
 
 describe("assertDatabaseTls (Fase 11)", () => {

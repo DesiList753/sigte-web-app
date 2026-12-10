@@ -5,7 +5,7 @@ import { lastIntegrity } from "@/lib/integrity";
 
 export const GET = withTenant(
   async (req, { session }) => {
-    const limit = Math.min(parseInt(new URL(req.url).searchParams.get("limit") ?? "100", 10) || 100, 500);
+    const limit = Math.min(Math.max(parseInt(new URL(req.url).searchParams.get("limit") ?? "100", 10) || 100, 1), 500);
     const logs = await prisma.auditLog.findMany({
       where: { organizationId: session.organizationId },
       orderBy: { createdAt: "desc" },

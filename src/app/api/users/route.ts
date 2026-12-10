@@ -66,7 +66,7 @@ export const GET = withTenant(
 
 const createSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
   name: z.string().min(2),
   role: z.enum(["USER", "GUARD", "ADMIN"]),
   credentialId: z.string().optional(),

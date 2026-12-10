@@ -12,7 +12,7 @@ export const GET = withPlatform(async (req) => {
   const url = new URL(req.url);
   const type = url.searchParams.get("type");
   const organizationId = url.searchParams.get("organizationId");
-  const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "200", 10) || 200, 500);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") ?? "200", 10) || 200, 1), 500);
   if (type && !TYPES.includes(type as SecurityEventType)) return jsonError(400, "Tipo de evento inválido");
   if (organizationId && !isUuid(organizationId)) return jsonError(400, "Identificador inválido");
 

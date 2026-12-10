@@ -35,3 +35,6 @@ overrides:
   vite: ^8.3.5
   # @prisma/config 6.19.3 fija deepmerge-ts 7.1.5 (GHSA de prototype pollution).
   deepmerge-ts: ^8.0.2
+  # Parches SCA (RT-09 / RQ-09): effect <=3.22.0 (GHSA-7589-6fvf-x4pw) y cross-spawn <7.1.1.
+  effect: ^3.22.1
+  cross-spawn: ^7.1.1

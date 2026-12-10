@@ -66,7 +66,7 @@ export const GET = withTenant(
     if (!vehicle) return NextResponse.json({ verdict: null });
 
     const verdict = toGuardVerdict(vehicle);
-    if (session.role !== "ADMIN") return NextResponse.json({ verdict });
+    if (session.role !== "ADMIN" || url.searchParams.get("view") === "guard") return NextResponse.json({ verdict });
 
     const openInfractions = session.plan.features.includes("INFRACTIONS")
       ? await prisma.infraction.count({ where: { vehicleId: vehicle.id, status: "OPEN" } })
