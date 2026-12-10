@@ -305,9 +305,9 @@ Todas las compuertas locales equivalentes al pipeline CI (`.github/workflows/ci.
 - `pnpm exec tsc --noEmit`: **0 errores** (`exit 0`).
 - `pnpm lint`: **0 errores** (`exit 0`; **0 advertencias** en los archivos nuevos y modificados).
 - `pnpm test`: **64 / 64 archivos de prueba aprobados — 614 / 614 pruebas unitarias en verde** en Windows (incluyendo `rbac-matrix.test.ts` con **142 / 142** casos y `guard-allowlist.test.ts` con **8 / 8** casos).
-- `pnpm audit --audit-level high`: **0 vulnerabilidades críticas y 0 altas** (`exit 0`; solo 9 moderadas).
+- `pnpm audit --audit-level high`: **0 vulnerabilidades críticas y 0 altas** (`exit 0`; solo 2 moderadas en `minimatch`, 0 en `next`).
 - `pnpm install --frozen-lockfile`: **aprobado** (`exit 0`, cumple `minimumReleaseAge`, `blockExoticSubdeps` y `trustPolicy: no-downgrade`).
-- `pnpm build` (`next build --webpack`): **compilación exitosa** (`exit 0`, 74 rutas generadas, incluido `○ /manifest.webmanifest`). *(Nota informativa del compilador: Next.js 16.4.3 emitió aviso de actualización de seguridad disponible mediante `next upgrade --agent=security`, evaluación opcional en una iteración separada para no interferir con `minimumReleaseAge`).*
+- `pnpm build` (`next build --webpack` sobre **Next.js 16.5.0**): **compilación exitosa sin advertencias de seguridad** (`exit 0`, 74 rutas generadas, incluido `○ /manifest.webmanifest`).
 
 ---
 
